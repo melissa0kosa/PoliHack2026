@@ -1,15 +1,134 @@
 {
   "store": "Lidl",
-  "purchaseDate": "2026-12-03",
+  "purchaseDate": "2026-06-20",
   "products": [
-    { "rawName": "LAPTE ZUZU 1.5% 1L", "name": "Lapte Zuzu 1.5%", "category": "dairy", "quantity": 2, "unit": "l", "shelfLifeDays": 7 },
-    { "rawName": "OUA M CAMPIA 10BUC", "name": "Ouă Câmpia 10 buc", "category": "dairy", "quantity": 1, "unit": "buc", "shelfLifeDays": 21 },
-    { "rawName": "BRANZA TELEMEA VACA", "name": "Brânză telemea de vacă", "category": "dairy", "quantity": 0.412, "unit": "kg", "shelfLifeDays": 10 },
-    { "rawName": "PIEPT PUI DEZOSAT", "name": "Piept de pui dezosat", "category": "meat", "quantity": 0.734, "unit": "kg", "shelfLifeDays": 3 },
-    { "rawName": "SPANAC BABY 200G", "name": "Spanac baby", "category": "produce", "quantity": 1, "unit": "buc", "shelfLifeDays": 4 },
-    { "rawName": "ROSII CHERRY 250G", "name": "Roșii cherry", "category": "produce", "quantity": 1, "unit": "buc", "shelfLifeDays": 6 },
-    { "rawName": "PAINE ALBA FELIATA", "name": "Pâine albă feliată", "category": "bakery", "quantity": 1, "unit": "buc", "shelfLifeDays": 4 },
-    { "rawName": "PASTE PENNE 500G", "name": "Paste penne", "category": "pantry", "quantity": 1, "unit": "buc", "shelfLifeDays": 365 },
-    { "rawName": "IAURT GRECESC 2%", "name": "Iaurt grecesc 2%", "category": "dairy", "quantity": 1, "unit": "buc", "shelfLifeDays": 14 }
+    {
+      "rawName": "Lapte proaspet 3,5%",
+      "name": "Lapte proaspet 3,5%",
+      "category": "dairy",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 7
+    },
+    {
+      "rawName": "Pina Colada",
+      "name": "Pina Colada",
+      "category": "drinks",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "Mukawa Sushi Set",
+      "name": "Mukawa Sushi Set",
+      "category": "ready-meals",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 2
+    },
+    {
+      "rawName": "Mousse",
+      "name": "Mousse",
+      "category": "ready-meals",
+      "quantity": 2,
+      "unit": "buc",
+      "shelfLifeDays": 3
+    },
+    {
+      "rawName": "Orez cu lapte High Protein",
+      "name": "Orez cu lapte High Protein",
+      "category": "dairy",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 30
+    },
+    {
+      "rawName": "Cannelloni Bolognese",
+      "name": "Cannelloni Bolognese",
+      "category": "ready-meals",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 3
+    },
+    {
+      "rawName": "Lasagna Bolognese(porc)",
+      "name": "Lasagna Bolognese(porc)",
+      "category": "ready-meals",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 3
+    },
+    {
+      "rawName": "Fructe congelate",
+      "name": "Fructe congelate",
+      "category": "frozen",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "Banane",
+      "name": "Banane",
+      "category": "produce",
+      "quantity": 1.164,
+      "unit": "kg",
+      "shelfLifeDays": 7
+    },
+    {
+      "rawName": "Smochine uscate",
+      "name": "Smochine uscate",
+      "category": "pantry",
+      "quantity": 2,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "Desert Savarina",
+      "name": "Desert Savarina",
+      "category": "ready-meals",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 3
+    },
+    {
+      "rawName": "Mango deshidratat",
+      "name": "Mango deshidratat",
+      "category": "pantry",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "PM Mix nuci Caju meris.",
+      "name": "PM Mix nuci Caju meris.",
+      "category": "pantry",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "Painici cu ciocolata",
+      "name": "Painici cu ciocolata",
+      "category": "bakery",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 7
+    },
+    {
+      "rawName": "Mini prajitura cu cacao",
+      "name": "Mini prajitura cu cacao",
+      "category": "bakery",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 7
+    },
+    {
+      "rawName": "Mini prajit. lapte",
+      "name": "Mini prajit. lapte",
+      "category": "bakery",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 7
+    }
   ]
 }
