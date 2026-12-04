@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import AppTabs from '@/components/app-tabs';
+import { ExpiryReminder } from '@/components/expiry-reminder';
 import { OfflineBanner } from '@/components/offline-banner';
 import { AuthProvider, useAuth } from '@/lib/auth';
 
@@ -24,6 +25,7 @@ export default function RootLayout() {
     <AuthProvider>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <HideSplashWhenReady />
+        <ExpiryReminder />
         <OfflineBanner />
         <AppTabs />
       </ThemeProvider>
