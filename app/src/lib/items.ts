@@ -15,6 +15,9 @@ export type NewItem = {
   expiry_date: string | null;
   expiry_source: Item['expiry_source'];
   is_leftover: boolean;
+  /** The receipt line as printed, when the item came from a scan. */
+  raw_name?: string | null;
+  receipt_id?: string | null;
 };
 
 export type ItemPatch = Partial<
@@ -26,6 +29,8 @@ export interface ItemsRepo {
   /** Items still in the fridge (status `active`). */
   listActive(): Promise<Item[]>;
   add(item: NewItem): Promise<Item>;
+  /** Adds several items in one request (all or nothing). */
+  addMany(items: NewItem[]): Promise<Item[]>;
   update(id: string, patch: ItemPatch): Promise<Item>;
   remove(id: string): Promise<void>;
 }
@@ -63,6 +68,14 @@ export function supabaseItemsRepo(client: TypedSupabaseClient): ItemsRepo {
       if (error) throw new Error(error.message);
       return data;
     },
+    async addMany(list) {
+      if (list.length === 0) return [];
+      const { data, error } = await items()
+        .insert(list.map((item) => ({ ...item, product_key: makeProductKey(item.name) })))
+        .select();
+      if (error) throw new Error(error.message);
+      return data;
+    },
     async update(id, patch) {
       const { data, error } = await items().update(patch).eq('id', id).select().single();
       if (error) throw new Error(error.message);
@@ -94,14 +107,19 @@ export function memoryItemsRepo(seed: Item[] = []): ItemsRepo {
         id: `local-${nextId++}`,
         user_id: 'offline',
         product_key: makeProductKey(item.name),
-        raw_name: null,
-        receipt_id: null,
+        raw_name: item.raw_name ?? null,
+        receipt_id: item.receipt_id ?? null,
         status: 'active',
         status_changed_at: null,
         added_at: new Date().toISOString(),
       };
       rows.push(row);
       return { ...row };
+    },
+    async addMany(list) {
+      const added: Item[] = [];
+      for (const item of list) added.push(await this.add(item));
+      return added;
     },
     async update(id, patch) {
       const row = find(id);

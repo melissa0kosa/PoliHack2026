@@ -35,6 +35,7 @@ type ItemsContextValue = {
   offline: boolean;
   refresh: () => Promise<void>;
   add: (item: NewItem) => Promise<Item>;
+  addMany: (items: NewItem[]) => Promise<Item[]>;
   update: (id: string, patch: ItemPatch) => Promise<Item>;
   remove: (id: string) => Promise<void>;
 };
@@ -130,6 +131,16 @@ function ItemsState({ children, repo, offline }: { children: ReactNode; repo: It
     [requireRepo],
   );
 
+  const addMany = useCallback(
+    async (list: NewItem[]) => {
+      const rows = await requireRepo().addMany(list);
+      setItems((current) => rows.reduce(applyRow, current));
+      notifyItemsChanged();
+      return rows;
+    },
+    [requireRepo],
+  );
+
   const update = useCallback(
     async (id: string, patch: ItemPatch) => {
       const row = await requireRepo().update(id, patch);
@@ -150,8 +161,8 @@ function ItemsState({ children, repo, offline }: { children: ReactNode; repo: It
   );
 
   const value = useMemo(
-    () => ({ status, items, error, refreshing, offline, refresh, add, update, remove }),
-    [status, items, error, refreshing, offline, refresh, add, update, remove],
+    () => ({ status, items, error, refreshing, offline, refresh, add, addMany, update, remove }),
+    [status, items, error, refreshing, offline, refresh, add, addMany, update, remove],
   );
   return <ItemsContext.Provider value={value}>{children}</ItemsContext.Provider>;
 }

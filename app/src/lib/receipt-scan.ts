@@ -13,6 +13,8 @@ export type ParsedProduct = {
   quantity: number;
   unit: string | null;
   shelfLifeDays: number;
+  /** The AI guessed part of this line (blurry, cut off) or it landed in "other": ask the user to check it. */
+  uncertain?: boolean;
 };
 
 export type ParsedReceipt = {
