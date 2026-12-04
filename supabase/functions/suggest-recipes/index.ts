@@ -2,9 +2,13 @@
 // POST { maxRecipes = 3, language = "ro" | "en" }
 //   → { recipes: [{ title, minutes, ingredientsOwned[], ingredientsMissing[], usesExpiring[], steps[] }] }
 // Reads the caller's active items (row-level security limits them to the caller's own rows).
+// DEMO_MODE=true: answers with the saved replies in fixtures/ instead of calling the AI;
+// they still go through the same validation and expiry checks.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { type FridgeItem, RecipeError, suggestRecipes } from "./recipes.ts";
-import { openRouterFromEnv } from "./openrouter.ts";
+import { AiProviderError, type Complete, completeFromEnv, isDemoMode } from "../_shared/ai.ts";
+import { type FridgeItem, type Language, RecipeError, suggestRecipes } from "./recipes.ts";
+import demoRo from "./fixtures/recipes.ro.json" with { type: "json" };
+import demoEn from "./fixtures/recipes.en.json" with { type: "json" };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +21,15 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 /** Today's date (YYYY-MM-DD) in Romania, where the users are. */
 function todayInRomania(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bucharest" }).format(new Date());
+}
+
+/** The AI, or the saved demo reply. Created only when a request is actually sent. */
+function completeFor(language: Language): Complete {
+  if (isDemoMode()) {
+    const reply = JSON.stringify(language === "en" ? demoEn : demoRo);
+    return () => Promise.resolve(reply);
+  }
+  return (messages, options) => completeFromEnv()(messages, options);
 }
 
 async function handle(req: Request): Promise<Response> {
@@ -33,6 +46,7 @@ async function handle(req: Request): Promise<Response> {
   } catch {
     return json({ error: "body must be JSON" }, 400);
   }
+  const language: Language = body.language === "en" ? "en" : "ro";
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: authHeader } },
@@ -59,13 +73,16 @@ async function handle(req: Request): Promise<Response> {
       items,
       today: todayInRomania(),
       maxRecipes: typeof body.maxRecipes === "number" ? body.maxRecipes : undefined,
-      language: body.language === "en" ? "en" : "ro",
-      // created only when a request is actually sent (no usable items → no AI call)
-      complete: (messages) => openRouterFromEnv()(messages),
+      language,
+      complete: completeFor(language),
     });
     return json({ recipes });
   } catch (e) {
-    if (e instanceof RecipeError) return json({ error: `AI reply unusable: ${e.message}` }, 502);
+    if (e instanceof RecipeError) return json({ error: "could not get recipes, try again" }, 502);
+    if (e instanceof AiProviderError) {
+      const busy = e.status === 429;
+      return json({ error: busy ? "AI is busy, try again in a minute" : "AI provider failed" }, busy ? 503 : 502);
+    }
     throw e;
   }
 }
@@ -74,7 +91,7 @@ Deno.serve(async (req) => {
   try {
     return await handle(req);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return json({ error: message }, 500);
+    console.error("suggest-recipes failed", err);
+    return json({ error: "internal error" }, 500);
   }
 });

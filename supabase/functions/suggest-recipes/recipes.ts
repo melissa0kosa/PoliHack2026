@@ -1,6 +1,9 @@
 // Zero-waste recipe suggestions (issue #9). Pure logic: prompt, validation and retry.
-// The AI call is injected (`complete`), so this file has no network or Supabase code
-// and is tested with a mocked provider in recipes.test.ts.
+// The AI call is injected (`complete`, from ../_shared/ai.ts), so this file has no network
+// or Supabase code and is tested with a mocked provider in recipes.test.ts.
+import { type ChatMessage, type Complete, type CompleteOptions, extractJson } from "../_shared/ai.ts";
+
+export type { ChatMessage, Complete };
 
 export type Language = "ro" | "en";
 
@@ -22,13 +25,8 @@ export interface Recipe {
   steps: string[];
 }
 
-export interface ChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
-}
-
-/** Sends messages to the AI provider and returns the text of its reply. */
-export type Complete = (messages: ChatMessage[]) => Promise<string>;
+/** Recipes with steps need room; a little creativity is fine. */
+export const AI_OPTIONS: CompleteOptions = { maxTokens: 2500, temperature: 0.4 };
 
 export interface SuggestOptions {
   items: FridgeItem[];
@@ -104,15 +102,9 @@ export function buildMessages(items: FridgeItem[], today: string, maxRecipes: nu
   ];
 }
 
-/** Takes the JSON object out of a reply that may be wrapped in a ```json fence or prose. */
-export function extractJson(text: string): unknown {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const body = fenced ? fenced[1] : text;
-  const start = body.indexOf("{");
-  const end = body.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new RecipeError("reply contains no JSON object");
+function parseJson(text: string): unknown {
   try {
-    return JSON.parse(body.slice(start, end + 1));
+    return extractJson(text);
   } catch (e) {
     throw new RecipeError(`reply is not valid JSON: ${(e as Error).message}`);
   }
@@ -126,7 +118,7 @@ function stringList(v: unknown, field: string): string[] {
 
 /** Validates the model's reply and returns clean recipes. Throws RecipeError when unusable. */
 export function parseRecipes(text: string): Recipe[] {
-  const data = extractJson(text) as { recipes?: unknown };
+  const data = parseJson(text) as { recipes?: unknown };
   if (!data || !Array.isArray(data.recipes)) throw new RecipeError('missing "recipes" array');
   const recipes: Recipe[] = [];
   data.recipes.forEach((raw: unknown, i: number) => {
@@ -187,7 +179,7 @@ export async function suggestRecipes(opts: SuggestOptions): Promise<Recipe[]> {
   const messages = buildMessages(usable, opts.today, maxRecipes, language);
   let lastError: RecipeError | undefined;
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    const reply = await opts.complete(messages);
+    const reply = await opts.complete(messages, AI_OPTIONS);
     try {
       const recipes = parseRecipes(reply).map((r) => checkUsesExpiring(r, usable, opts.today));
       return rank(recipes).slice(0, maxRecipes);

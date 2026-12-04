@@ -1,0 +1,42 @@
+{
+  "recipes": [
+    {
+      "title": "Piept de pui cu spanac și smântână",
+      "minutes": 30,
+      "ingredientsOwned": ["Piept de pui", "Spanac", "Smântână", "Orez"],
+      "ingredientsMissing": ["Usturoi"],
+      "usesExpiring": ["Piept de pui", "Spanac", "Smântână"],
+      "steps": [
+        "Pune orezul la fiert în apă cu sare, 15 minute.",
+        "Taie pieptul de pui fâșii și rumenește-l în tigaie cu puțin ulei, 6–7 minute.",
+        "Adaugă usturoiul tocat și spanacul, amestecă până scade spanacul.",
+        "Toarnă smântâna, potrivește de sare și piper și lasă 3 minute la foc mic.",
+        "Servește puiul cu sos peste orez."
+      ]
+    },
+    {
+      "title": "Bruschete cu roșii cherry și iaurt grecesc",
+      "minutes": 10,
+      "ingredientsOwned": ["Pâine albă", "Roșii cherry", "Iaurt grecesc"],
+      "ingredientsMissing": ["Busuioc"],
+      "usesExpiring": ["Pâine albă", "Roșii cherry", "Iaurt grecesc"],
+      "steps": [
+        "Prăjește feliile de pâine în tigaie sau la toaster.",
+        "Taie roșiile cherry în jumătăți, asezonează cu sare, piper și puțin ulei.",
+        "Unge pâinea cu iaurt grecesc, pune roșiile deasupra și busuiocul rupt."
+      ]
+    },
+    {
+      "title": "Omletă cu lapte, spanac și cașcaval",
+      "minutes": 12,
+      "ingredientsOwned": ["Ouă", "Lapte Zuzu 1.5%", "Spanac", "Cașcaval"],
+      "ingredientsMissing": [],
+      "usesExpiring": ["Lapte Zuzu 1.5%", "Spanac"],
+      "steps": [
+        "Bate 3 ouă cu 3 linguri de lapte, sare și piper.",
+        "Călește spanacul 1 minut într-o tigaie cu ulei.",
+        "Toarnă ouăle peste spanac, presară cașcaval ras și gătește la foc mic cu capac, 4–5 minute."
+      ]
+    }
+  ]
+}
