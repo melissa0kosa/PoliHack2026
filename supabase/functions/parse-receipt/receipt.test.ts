@@ -1,7 +1,7 @@
 // Run with: deno test supabase/functions/parse-receipt/  (never calls the real AI)
 import { assert, assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import type { ChatMessage, Complete } from "../_shared/ai.ts";
-import { buildMessages, DEFAULT_SHELF_LIFE, type ParsedProduct, parseReceipt, readReceipt, ReceiptError } from "./receipt.ts";
+import { buildMessages, DEFAULT_SHELF_LIFE, type ParsedProduct, parseReceipt, readReceipt, ReceiptError, toStore } from "./receipt.ts";
 import demo from "./fixtures/demo-receipt.json" with { type: "json" };
 
 const IMG = "data:image/jpeg;base64,QUJD";
@@ -51,7 +51,7 @@ Deno.test("parseReceipt repairs bad fields instead of failing", () => {
   });
   assertEquals(r.products[1].category, "drinks");
   assertEquals(r.products[1].quantity, 1);
-  assertEquals(r.products[1].unit, null);
+  assertEquals(r.products[1].unit, "buc");
   assertEquals(r.products[1].shelfLifeDays, DEFAULT_SHELF_LIFE.drinks);
   assertEquals(r.products[2].category, "produce");
   assertEquals(r.products[2].unit, "buc");
@@ -104,4 +104,39 @@ Deno.test("readReceipt gives up after the allowed attempts", async () => {
 
 Deno.test("demo fixture passes validation unchanged", () => {
   assertEquals(parseReceipt(JSON.stringify(demo)) as unknown, demo as unknown);
+});
+
+Deno.test("parseReceipt drops lines the model marks as not food", () => {
+  const r = parseReceipt(reply([
+    milk,
+    { rawName: "GEL DUS PAMPER720", isFood: false, name: "Gel de duș", category: "other" },
+    { rawName: "MARLBORO TUNE XL", isFood: false, name: "Marlboro", category: "other" },
+    { rawName: "ECO TAXA", name: "Eco taxă", category: "other" },
+  ]));
+  assertEquals(r.products.map((p) => p.name), ["Lapte Zuzu 1.5%"]);
+});
+
+Deno.test("parseReceipt drops barcode and price-only lines", () => {
+  const r = parseReceipt(reply([milk, { rawName: "594906501819", name: "594906501819" }, { name: "2 X 33,99" }]));
+  assertEquals(r.products.length, 1);
+});
+
+Deno.test("parseReceipt treats a copied pack-size unit as one piece", () => {
+  const r = parseReceipt(reply([{ rawName: "CROCHETE PESTE450G", name: "Crochete de pește 450g", category: "fish", quantity: 1, unit: "g" }]));
+  assertEquals([r.products[0].quantity, r.products[0].unit], [1, "buc"]);
+});
+
+Deno.test("parseReceipt merges the same product on several lines", () => {
+  const nestea = { rawName: "NESTEA PRUNE 1,5L", name: "Nestea Prune 1,5L", category: "drinks", quantity: 1, unit: "buc" };
+  const meat = { rawName: "TBONE MANZAT BLACK", name: "T-bone de vită", category: "meat", unit: "kg" };
+  const r = parseReceipt(reply([nestea, nestea, nestea, nestea, { ...meat, quantity: 0.402 }, { ...meat, quantity: 0.428 }]));
+  assertEquals(r.products.map((p) => [p.name, p.quantity]), [["Nestea Prune 1,5L", 4], ["T-bone de vită", 0.83]]);
+});
+
+Deno.test("toStore maps receipt headers to chain names", () => {
+  assertEquals(toStore("COMERCIANT MEGA1069"), "Mega Image");
+  assertEquals(toStore("S.C. LIDL DISCOUNT S.R.L."), "Lidl");
+  assertEquals(toStore("HYPERMARCHE AUCHAN"), "Auchan");
+  assertEquals(toStore("Magazin Local"), "Magazin Local");
+  assertEquals(toStore("  "), null);
 });

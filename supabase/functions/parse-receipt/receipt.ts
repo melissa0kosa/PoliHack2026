@@ -50,17 +50,19 @@ export class ReceiptError extends Error {
 
 const SYSTEM_PROMPT = [
   "You read photos of Romanian supermarket receipts (Lidl, Kaufland, Mega Image, Carrefour, Auchan, Profi, Penny...).",
-  "For every FOOD or DRINK line, return one product:",
-  '- "rawName": the line text exactly as printed, e.g. "LAPTE ZUZU 1.5% 1L".',
-  '- "name": a short clean product name in Romanian with normal capitalisation and diacritics, brand kept, e.g. "Lapte Zuzu 1.5%".',
+  "Return one entry for EVERY purchased line (food or not), in receipt order:",
+  '- "rawName": the product text exactly as printed, e.g. "LAPTE ZUZU 1.5% 1L".',
+  '- "isFood": true for food and drinks people eat or drink; false for everything else (cosmetics, hygiene, cleaning, paper, bags, tobacco, deposits, eco tax, household goods).',
+  '- "name": a short clean product name in Romanian with diacritics and normal capitalisation, brand and pack size kept, e.g. "Lapte Zuzu 1.5% 1L", "Crochete de pește 450g".',
   `- "category": one of ${CATEGORIES.join(", ")}.`,
-  '- "quantity": how many were bought (number, default 1). If a weight line like "0.512 kg x 9.99" applies, use the weight.',
-  '- "unit": "buc", "kg", "g", "l" or "ml" when known, otherwise null.',
-  '- "shelfLifeDays": typical days the product keeps after purchase in a home fridge or pantry (milk 7, fresh meat 3, bread 4, pasta 365).',
-  "SKIP non-food lines: bags (punga/sacosa), deposits (garantie SGR), discounts (reducere), totals (TOTAL, SUBTOTAL), payment, VAT (TVA), cashier and loyalty lines.",
-  'Also return "store" (chain name or null) and "purchaseDate" (YYYY-MM-DD or null).',
+  '- "quantity" and "unit": how much was BOUGHT. Weighed items: the weight with unit "kg" (e.g. 0.402). Counted items: the number of pieces with unit "buc" ("2 X 33,99" means 2). Never use the pack size (450G, 1L) as the quantity.',
+  '- "shelfLifeDays": typical days the product keeps after purchase at home (milk 7, fresh meat 3, bread 4, yogurt 14, pasta 365).',
+  'Receipt layout: on Lidl, Carrefour and Kaufland the line "1,164 KG x 6,99" or "2.000 BUC x 6,09" is printed ABOVE the product it belongs to; on Auchan and Mega Image it is printed BELOW. Attach each quantity to the right product.',
+  "Ignore lines that are only a barcode or number, discounts (REDUCERE), totals, VAT (TVA), payment, card, loyalty points, cashier names and the store header.",
+  'Also return "store" (chain name from the header, or "COMERCIANT MEGA..." means Mega Image; null if unknown) and "purchaseDate" as YYYY-MM-DD. Romanian receipts print the DAY first: "02.09.26" and "02/09/2026" are 2 September 2026. Use null if no date is visible.',
+  "Only include lines you can actually read. Do not guess products from blurry text.",
   "Reply with ONLY a JSON object, no markdown, in exactly this shape:",
-  '{"store":"Lidl","purchaseDate":"2026-12-03","products":[{"rawName":"LAPTE ZUZU 1.5% 1L","name":"Lapte Zuzu 1.5%","category":"dairy","quantity":1,"unit":"l","shelfLifeDays":7}]}',
+  '{"store":"Lidl","purchaseDate":"2026-09-24","products":[{"rawName":"LAPTE ZUZU 1.5% 1L","isFood":true,"name":"Lapte Zuzu 1.5% 1L","category":"dairy","quantity":1,"unit":"buc","shelfLifeDays":7}]}',
   'If the image is not a receipt, reply {"store":null,"purchaseDate":null,"products":[]}.',
 ].join("\n");
 
@@ -122,7 +124,28 @@ function toDate(v: unknown): string | null {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null;
 }
 
-const NON_FOOD = /\b(punga|pungă|sacosa|sacoșă|garantie|garanție|sgr|reducere|discount|total|subtotal|tva|rest|card|numerar)\b/i;
+const NON_FOOD = /\b(punga|pungă|sacosa|sacoșă|garantie|garanție|sgr|eco ?taxa|eco ?taxă|reducere|discount|total|subtotal|tva|rest|card|numerar)\b/i;
+const STORES: [RegExp, string][] = [
+  [/mega/i, "Mega Image"],
+  [/lidl/i, "Lidl"],
+  [/kaufland/i, "Kaufland"],
+  [/carrefour/i, "Carrefour"],
+  [/auchan/i, "Auchan"],
+  [/profi/i, "Profi"],
+  [/penny/i, "Penny"],
+  [/selgros/i, "Selgros"],
+  [/metro/i, "Metro"],
+];
+
+/** Maps "COMERCIANT MEGA1069" or "S.C. LIDL DISCOUNT S.R.L." to the chain name. */
+export function toStore(v: unknown): string | null {
+  const s = str(v);
+  if (!s) return null;
+  return STORES.find(([re]) => re.test(s))?.[1] ?? s;
+}
+
+/** A line that is only a barcode, price or quantity, not a product name. */
+const NOT_A_NAME = /^[\d\s.,x*/-]*$/i;
 
 /** Validates and normalises the model's reply. Throws ReceiptError when unusable. */
 export function parseReceipt(text: string): ParsedReceipt {
@@ -143,19 +166,31 @@ export function parseReceipt(text: string): ParsedReceipt {
     const o = p as Record<string, unknown>;
     const rawName = str(o.rawName);
     const name = str(o.name) || rawName;
-    if (!name || NON_FOOD.test(name) || NON_FOOD.test(rawName)) continue;
+    if (!name || NOT_A_NAME.test(name) || o.isFood === false) continue;
+    if (NON_FOOD.test(name) || NON_FOOD.test(rawName)) continue;
     const category = toCategory(o.category);
+    const quantity = toQuantity(o.quantity);
+    let unit = toUnit(o.unit) ?? "buc";
+    // "1 g" or "1 ml" means the model copied the pack size's unit: it is one piece.
+    if ((unit === "g" || unit === "ml") && quantity < 50) unit = "buc";
+
+    // The same product on several lines (4 x Nestea) becomes one product.
+    const same = products.find((x) => x.name.toLowerCase() === name.toLowerCase() && x.unit === unit);
+    if (same) {
+      same.quantity = Math.round((same.quantity + quantity) * 1000) / 1000;
+      continue;
+    }
     products.push({
       rawName: rawName || name,
       name,
       category,
-      quantity: toQuantity(o.quantity),
-      unit: toUnit(o.unit),
+      quantity,
+      unit,
       shelfLifeDays: toShelfLife(o.shelfLifeDays, category),
     });
   }
 
-  return { store: str(d.store) || null, purchaseDate: toDate(d.purchaseDate), products };
+  return { store: toStore(d.store), purchaseDate: toDate(d.purchaseDate), products };
 }
 
 export interface ReadReceiptOptions {

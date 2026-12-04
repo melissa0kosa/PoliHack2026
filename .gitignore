@@ -18,3 +18,6 @@ web-build/
 Thumbs.db
 .vscode/
 .idea/
+
+# Real receipt photos used for the AI quality check (personal data, never commit)
+receipt-samples/
