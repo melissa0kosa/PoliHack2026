@@ -93,6 +93,11 @@ isOneToOne: false
           Functions: {
             "make_product_key":
 { Args: { "name": string }; Returns: string
+                           },
+"suggest_shopping_list":
+{ Args: { "p_today"?: string }; Returns: {
+              "category": string,"hint": string,"name": string,"product_key": string,"reason": string
+            }[]
                            }
           }
           Enums: {
