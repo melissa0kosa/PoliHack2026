@@ -44,6 +44,8 @@ before starting any task.
 
 ## Cost rule
 
-Use only free services that need no credit card (Supabase free plan, Expo Go, free AI
-tiers such as Groq). Never add a dependency or service that requires payment.
+Use only free services that need no credit card (Supabase free plan, Expo Go, GitHub
+Models free tier). Never add a dependency or service that requires payment.
 Never commit API keys: secrets go in `supabase/functions/.env` (gitignored).
+
+Supabase project ref: `nxvknprhizpoajhnsicn` (link with `npx supabase link --project-ref nxvknprhizpoajhnsicn`).
