@@ -35,15 +35,29 @@ export type ShoppingState = {
   toggleFavorite: (product: { name: string; category: string }) => Promise<void>;
 };
 
+/** Offline mode keeps one in-memory list, shared by the Shopping and Recipes tabs. */
+let offlineRepo: ShoppingRepo | null = null;
+function offlineShoppingRepo(): ShoppingRepo {
+  offlineRepo ??= memoryShoppingRepo(sampleShopping());
+  return offlineRepo;
+}
+
 /** Online: Supabase. Offline: sample data in memory. `override` is for tests. */
-function useShoppingRepo(override?: ShoppingRepo): ShoppingRepo | null {
+export function useShoppingRepo(override?: ShoppingRepo): ShoppingRepo | null {
   const auth = useAuth();
   return useMemo(() => {
     if (override) return override;
     if (auth.status === 'signedIn' && supabase) return supabaseShoppingRepo(supabase);
-    if (auth.status === 'offline') return memoryShoppingRepo(sampleShopping());
+    if (auth.status === 'offline') return offlineShoppingRepo();
     return null;
   }, [override, auth.status]);
+}
+
+const listListeners = new Set<() => void>();
+
+/** Call after changing the shopping list from another screen (e.g. Recipes), so the Shopping tab reloads. */
+export function notifyShoppingListChanged(): void {
+  listListeners.forEach((l) => l());
 }
 
 const errorMessage = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -103,9 +117,14 @@ export function useShopping(override?: ShoppingRepo): ShoppingState {
     const unsubscribe = onReminderInputsChanged(() => {
       load();
     });
+    const reload = () => {
+      load();
+    };
+    listListeners.add(reload);
     return () => {
       appState.remove();
       unsubscribe();
+      listListeners.delete(reload);
     };
   }, [load]);
 

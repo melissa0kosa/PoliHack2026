@@ -1,12 +1,6 @@
-import { EmptyState } from '@/components/empty-state';
+import { RecipesList } from '@/components/recipes/recipes-list';
 
-/** Zero-waste recipe suggestions (built in issue #10). */
+/** Zero-waste recipe suggestions (issue #10). */
 export default function RecipesScreen() {
-  return (
-    <EmptyState
-      title="Recipes"
-      heading="No recipes yet"
-      message="Add food to your fridge to get recipes that use it up."
-    />
-  );
+  return <RecipesList />;
 }

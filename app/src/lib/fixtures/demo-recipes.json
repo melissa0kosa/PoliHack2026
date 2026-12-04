@@ -1,0 +1,42 @@
+{
+  "recipes": [
+    {
+      "title": "Chicken breast with spinach and sour cream",
+      "minutes": 30,
+      "ingredientsOwned": ["Piept de pui", "Spanac", "Smântână", "Orez"],
+      "ingredientsMissing": ["Garlic"],
+      "usesExpiring": ["Piept de pui", "Spanac", "Smântână"],
+      "steps": [
+        "Boil the rice in salted water for 15 minutes.",
+        "Cut the chicken into strips and brown it in a pan with a little oil, 6–7 minutes.",
+        "Add chopped garlic and the spinach and stir until the spinach wilts.",
+        "Pour in the sour cream, season with salt and pepper and simmer for 3 minutes.",
+        "Serve the chicken and sauce over the rice."
+      ]
+    },
+    {
+      "title": "Cherry tomato and Greek yoghurt bruschetta",
+      "minutes": 10,
+      "ingredientsOwned": ["Pâine albă", "Roșii cherry", "Iaurt grecesc"],
+      "ingredientsMissing": ["Basil"],
+      "usesExpiring": ["Pâine albă", "Roșii cherry", "Iaurt grecesc"],
+      "steps": [
+        "Toast the bread slices in a pan or toaster.",
+        "Halve the cherry tomatoes and season with salt, pepper and a little oil.",
+        "Spread Greek yoghurt on the toast, top with the tomatoes and torn basil."
+      ]
+    },
+    {
+      "title": "Spinach and cheese omelette",
+      "minutes": 12,
+      "ingredientsOwned": ["Ouă", "Lapte Zuzu 1.5%", "Spanac", "Cașcaval"],
+      "ingredientsMissing": [],
+      "usesExpiring": ["Lapte Zuzu 1.5%", "Spanac"],
+      "steps": [
+        "Whisk 3 eggs with 3 tablespoons of milk, salt and pepper.",
+        "Sauté the spinach for 1 minute in an oiled pan.",
+        "Pour the eggs over the spinach, sprinkle grated cheese and cook covered on low heat for 4–5 minutes."
+      ]
+    }
+  ]
+}
