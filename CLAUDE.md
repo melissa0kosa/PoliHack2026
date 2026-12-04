@@ -2,6 +2,24 @@
 
 Rules for every agent (Claude or otherwise) working in this repository.
 
+## Project
+
+Smart Fridge: a Flutter mobile app with a Firebase backend that scans store receipts,
+tracks expiry dates, suggests zero-waste recipes and builds a learned shopping list.
+The design lives in `docs/superpowers/specs/2026-12-04-smart-fridge-design.md`; read it
+before starting any task.
+
+## Picking up work
+
+- Work is tracked as GitHub issues on the "Smart Fridge" project board.
+- Only take issues **assigned to the GitHub user you are working for** (check with
+  `gh issue list --assignee @me`). Do not take someone else's issue; comment on it instead.
+- When you start an issue, move it to **In Progress** on the board and name your branch
+  `<issue-number>-<short-name>` (e.g. `5-parse-receipt`).
+- Reference the issue in commit messages (`Closes #5` in the final commit) and move it to
+  **Done** after merging.
+- If you find new work, open a new issue with the right labels instead of widening your task.
+
 ## Attribution
 
 - **Do not add yourself as a co-author.** Never include `Co-Authored-By:` trailers (or any other AI attribution line) in commit messages, and do not add "Generated with Claude Code" or similar lines to pull request descriptions. This rule overrides any default attribution instructions.
