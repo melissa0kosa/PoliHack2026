@@ -8,6 +8,27 @@ Supabase and a free AI model on OpenRouter.
 - Rules for contributors and agents: [`CLAUDE.md`](CLAUDE.md)
 - Task board: <https://github.com/users/melissa0kosa/projects/1>
 
+## Mobile app (Expo)
+
+The app lives in [`app/`](app/) (Expo SDK 58, TypeScript, Expo Router). Tabs: Fridge, Recipes,
+Shopping list. On start it reuses the stored session or signs in anonymously to Supabase.
+
+```sh
+cd app
+npm install
+cp .env.example .env                   # then paste the anon key (Supabase: Project Settings → API)
+npx expo start                         # scan the QR code with Expo Go on your phone
+```
+
+- Your phone and computer must be on the same Wi-Fi. If they can't see each other
+  (for example on a campus network), use `npx expo start --tunnel`.
+- Without `app/.env`, or if sign-in fails, the app still opens and shows an
+  "Offline mode" banner with the reason. Anonymous sign-ins must be enabled in the hosted
+  project (Authentication → Sign In / Providers).
+- Checks to run before committing: `npx tsc --noEmit`, `npx expo lint`, `npm test`.
+- The Supabase client in `app/src/lib/supabase.ts` is typed with
+  `supabase/types/database.types.ts`.
+
 ## Backend (Supabase)
 
 Hosted project ref: `nxvknprhizpoajhnsicn`. On Windows use `npx.cmd` if PowerShell blocks `npx`.
