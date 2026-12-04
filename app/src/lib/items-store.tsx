@@ -8,9 +8,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 
 import { useAuth } from './auth';
+import { reportPending, useConnection } from './connection';
 import {
   memoryItemsRepo,
   supabaseItemsRepo,
@@ -19,6 +21,7 @@ import {
   type ItemsRepo,
   type NewItem,
 } from './items';
+import { offlineItemsRepo, type OfflineItemsRepo } from './items-offline';
 import { notifyItemsChanged } from './reminder-settings';
 import { sampleItems } from './sample-items';
 import { supabase } from './supabase';
@@ -55,19 +58,30 @@ function applyRow(items: Item[], row: Item): Item[] {
  */
 export function ItemsProvider({ children, repo: repoOverride }: { children: ReactNode; repo?: ItemsRepo }) {
   const auth = useAuth();
+  const userId = auth.status === 'signedIn' ? auth.userId : null;
   const repo = useMemo<ItemsRepo | null>(() => {
     if (repoOverride) return repoOverride;
-    if (auth.status === 'signedIn' && supabase) return supabaseItemsRepo(supabase);
+    // Signed in: Supabase, with a copy saved on the phone and a queue for offline changes.
+    if (userId && supabase) {
+      return offlineItemsRepo({ remote: supabaseItemsRepo(supabase), storage: AsyncStorage, userId });
+    }
     if (auth.status === 'offline') return memoryItemsRepo(sampleItems());
     return null; // still signing in
-  }, [repoOverride, auth.status]);
+  }, [repoOverride, auth.status, userId]);
   const offline = !repoOverride && auth.status === 'offline';
   // A new data source (signed in, went offline) starts from a clean state.
   return (
-    <ItemsState key={repoOverride ? 'override' : auth.status} repo={repo} offline={offline}>
+    <ItemsState key={repoOverride ? 'override' : (userId ?? auth.status)} repo={repo} offline={offline}>
       {children}
     </ItemsState>
   );
+}
+
+/** How often to try again while there is no connection. */
+const OFFLINE_RETRY_MS = 30_000;
+
+function isOfflineRepo(repo: ItemsRepo | null): repo is OfflineItemsRepo {
+  return !!repo && 'sync' in repo && 'cached' in repo;
 }
 
 function ItemsState({ children, repo, offline }: { children: ReactNode; repo: ItemsRepo | null; offline: boolean }) {
@@ -77,6 +91,8 @@ function ItemsState({ children, repo, offline }: { children: ReactNode; repo: It
   const [refreshing, setRefreshing] = useState(false);
   // Ignore answers to older requests when refreshes overlap.
   const requestId = useRef(0);
+  // Once a load has answered, the copy saved on the phone must not overwrite it.
+  const hasLoaded = useRef(false);
 
   /** Fetches the list. State only changes in the promise callbacks, so effects may call it. */
   const load = useCallback((): Promise<void> => {
@@ -85,6 +101,7 @@ function ItemsState({ children, repo, offline }: { children: ReactNode; repo: It
     return repo.listActive().then(
       (rows) => {
         if (id !== requestId.current) return;
+        hasLoaded.current = true;
         setItems(rows);
         setStatus('ready');
         setError(null);
@@ -108,27 +125,62 @@ function ItemsState({ children, repo, offline }: { children: ReactNode; repo: It
   }, [load]);
 
   useEffect(() => {
+    // Show the copy saved on the phone at once, then refresh from Supabase.
+    if (isOfflineRepo(repo)) {
+      repo.cached().then((saved) => {
+        if (saved && !hasLoaded.current) {
+          setItems(saved);
+          setStatus('ready');
+        }
+      });
+    }
     load();
     // Catch changes made on another device while the app was in the background.
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') load();
     });
-    return () => sub.remove();
-  }, [load]);
+    return () => {
+      sub.remove();
+      if (isOfflineRepo(repo)) reportPending('items', 0);
+    };
+  }, [load, repo]);
+
+  // While offline, check now and then whether the connection is back (and send queued changes).
+  const { online } = useConnection();
+  useEffect(() => {
+    if (online || !isOfflineRepo(repo)) return;
+    const timer = setInterval(() => {
+      load();
+    }, OFFLINE_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [online, repo, load]);
 
   const requireRepo = useCallback(() => {
     if (!repo) throw new Error('Still connecting, try again in a moment');
     return repo;
   }, [repo]);
 
+  /** After a change, send anything queued and reload so offline rows get their real ids. */
+  const syncSoon = useCallback(() => {
+    if (!isOfflineRepo(repo)) return;
+    repo
+      .pending()
+      .then((n) => (n > 0 ? repo.sync() : false))
+      .then((sent) => {
+        if (sent) load();
+      })
+      .catch(() => {});
+  }, [repo, load]);
+
   const add = useCallback(
     async (item: NewItem) => {
       const row = await requireRepo().add(item);
       setItems((current) => applyRow(current, row));
       notifyItemsChanged();
+      syncSoon();
       return row;
     },
-    [requireRepo],
+    [requireRepo, syncSoon],
   );
 
   const addMany = useCallback(
@@ -136,9 +188,10 @@ function ItemsState({ children, repo, offline }: { children: ReactNode; repo: It
       const rows = await requireRepo().addMany(list);
       setItems((current) => rows.reduce(applyRow, current));
       notifyItemsChanged();
+      syncSoon();
       return rows;
     },
-    [requireRepo],
+    [requireRepo, syncSoon],
   );
 
   const update = useCallback(
@@ -146,9 +199,10 @@ function ItemsState({ children, repo, offline }: { children: ReactNode; repo: It
       const row = await requireRepo().update(id, patch);
       setItems((current) => applyRow(current, row));
       notifyItemsChanged();
+      syncSoon();
       return row;
     },
-    [requireRepo],
+    [requireRepo, syncSoon],
   );
 
   const remove = useCallback(
@@ -156,8 +210,9 @@ function ItemsState({ children, repo, offline }: { children: ReactNode; repo: It
       await requireRepo().remove(id);
       setItems((current) => current.filter((i) => i.id !== id));
       notifyItemsChanged();
+      syncSoon();
     },
-    [requireRepo],
+    [requireRepo, syncSoon],
   );
 
   const value = useMemo(

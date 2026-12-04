@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { signInOnStart, type AuthState } from './sign-in';
@@ -10,7 +11,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    signInOnStart(supabase, supabaseConfigError).then((result) => {
+    signInOnStart(supabase, supabaseConfigError, AsyncStorage).then((result) => {
       if (active) setState(result);
     });
     return () => {

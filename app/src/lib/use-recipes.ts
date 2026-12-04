@@ -1,7 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from './auth';
 import { useItems } from './items-store';
+import { readJson, writeJson } from './offline-queue';
 import { demoRecipeService, RecipeError, supabaseRecipeService, type Recipe, type RecipeService } from './recipes';
 import { onReminderInputsChanged } from './reminder-settings';
 import { supabase } from './supabase';
@@ -50,6 +52,8 @@ function useRecipeService(override?: RecipeService): { service: RecipeService | 
 export function useRecipes(override?: RecipeService): RecipesState {
   const { service, demo } = useRecipeService(override);
   const { status: itemsStatus, items } = useItems();
+  const auth = useAuth();
+  const storageKey = auth.status === 'signedIn' && !override ? `smart-fridge:recipes:${auth.userId}` : null;
   const [status, setStatus] = useState<Status>(cache ? 'ready' : 'idle');
   const [recipes, setRecipes] = useState<Recipe[]>(cache ?? []);
   const [error, setError] = useState<RecipeError | null>(null);
@@ -64,6 +68,7 @@ export function useRecipes(override?: RecipeService): RecipesState {
       (result) => {
         if (id !== requestId.current) return;
         cache = result;
+        if (storageKey) writeJson(AsyncStorage, storageKey, result);
         setRecipes(result);
         setStale(false);
         setError(null);
@@ -77,7 +82,30 @@ export function useRecipes(override?: RecipeService): RecipesState {
         setStatus('error');
       },
     );
-  }, [service]);
+  }, [service, storageKey]);
+
+  // Opening the app: show the recipes saved on the phone instead of spending an AI
+  // request (works offline too). The fridge may have changed since, so offer a refresh.
+  const [restoredKey, setRestoredKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (cache || !storageKey) return;
+    let active = true;
+    readJson<Recipe[]>(AsyncStorage, storageKey).then((saved) => {
+      if (!active) return;
+      if (!cache && saved && saved.length > 0) {
+        cache = saved;
+        setRecipes(saved);
+        setStatus((s) => (s === 'idle' ? 'ready' : s));
+        setStale(true);
+      }
+      setRestoredKey(storageKey);
+    });
+    return () => {
+      active = false;
+    };
+  }, [storageKey]);
+  /** Don't ask the AI before checking for recipes saved on the phone. */
+  const restored = !storageKey || restoredKey === storageKey || cache !== null;
 
   /** Pull to refresh / Try again / Get new recipes. */
   const refresh = useCallback(() => {
@@ -90,10 +118,10 @@ export function useRecipes(override?: RecipeService): RecipesState {
   const hasFood = itemsStatus === 'ready' && items.length > 0;
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (status !== 'idle' || !hasFood || !service || autoStarted.current) return;
+    if (status !== 'idle' || !hasFood || !service || !restored || autoStarted.current) return;
     autoStarted.current = true;
     fetchRecipes();
-  }, [status, hasFood, service, fetchRecipes]);
+  }, [status, hasFood, service, restored, fetchRecipes]);
 
   // Eating, wasting or adding food makes the recipes out of date.
   useEffect(

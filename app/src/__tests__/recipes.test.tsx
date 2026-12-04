@@ -135,4 +135,11 @@ describe('supabaseRecipeService', () => {
     const bad = client({ data: null, error: new FunctionsHttpError(new Response(null, { status: 502 })) });
     await expect(supabaseRecipeService(bad).suggest({})).rejects.toMatchObject({ kind: 'failed' });
   });
+
+  it('says new recipes need internet when the server cannot be reached', async () => {
+    const returned = client({ data: null, error: new Error('Failed to send a request to the Edge Function') });
+    await expect(supabaseRecipeService(returned).suggest({})).rejects.toMatchObject({ kind: 'offline' });
+    const thrown = { functions: { invoke: jest.fn(async () => Promise.reject(new TypeError('Network request failed'))) } };
+    await expect(supabaseRecipeService(thrown as never).suggest({})).rejects.toMatchObject({ kind: 'offline' });
+  });
 });

@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import { isNetworkError, withTimeout } from './connection';
 import demoRecipes from './fixtures/demo-recipes.json';
 import { makeProductKey } from './items';
 import type { TypedSupabaseClient } from './supabase';
@@ -16,7 +17,12 @@ export type Recipe = {
 
 export type RecipeLanguage = 'en' | 'ro';
 
-export type RecipeErrorKind = 'busy' | 'failed';
+export type RecipeErrorKind = 'busy' | 'failed' | 'offline';
+
+/** The AI takes 10-20 s; past this the connection is treated as gone. */
+export const RECIPE_TIMEOUT_MS = 45_000;
+
+export const OFFLINE_RECIPES_MESSAGE = "You're offline. New recipes need an internet connection.";
 
 /** A failure with a message that can be shown to the user as is. */
 export class RecipeError extends Error {
@@ -54,9 +60,20 @@ function isRecipe(r: unknown): r is Recipe {
 export function supabaseRecipeService(client: Pick<TypedSupabaseClient, 'functions'>): RecipeService {
   return {
     async suggest({ maxRecipes = 3, language = 'en' }) {
-      const { data, error } = await client.functions.invoke<{ recipes: unknown[] }>('suggest-recipes', {
-        body: { maxRecipes, language },
-      });
+      let result;
+      try {
+        result = await withTimeout(
+          client.functions.invoke<{ recipes: unknown[] }>('suggest-recipes', { body: { maxRecipes, language } }),
+          RECIPE_TIMEOUT_MS,
+        );
+      } catch (e) {
+        if (isNetworkError(e)) throw new RecipeError('offline', OFFLINE_RECIPES_MESSAGE);
+        throw e;
+      }
+      const { data, error } = result;
+      if (error && !(error instanceof FunctionsHttpError) && isNetworkError(error)) {
+        throw new RecipeError('offline', OFFLINE_RECIPES_MESSAGE);
+      }
       if (error) {
         const status = error instanceof FunctionsHttpError ? (error.context as Response).status : undefined;
         throw recipeErrorFromStatus(status);

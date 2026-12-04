@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { Category } from './categories';
+import { getConnection, isNetworkError } from './connection';
 import { today } from './expiry';
 import demoReceipt from './fixtures/demo-receipt.json';
 import type { TypedSupabaseClient } from './supabase';
@@ -24,7 +25,10 @@ export type ParsedReceipt = {
   products: ParsedProduct[];
 };
 
-export type ScanErrorKind = 'unreadable' | 'busy' | 'failed';
+export type ScanErrorKind = 'unreadable' | 'busy' | 'failed' | 'offline';
+
+export const OFFLINE_SCAN_MESSAGE =
+  "You're offline. Reading a receipt needs an internet connection; you can still add items by hand.";
 
 /** A scan failure with a message that can be shown to the user as is. */
 export class ScanError extends Error {
@@ -66,9 +70,20 @@ type Deps = {
   uuid: () => string;
 };
 
+/** Turns "could not reach the server" into the offline message (issue #16). */
+async function offlineAware<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof ScanError && e.kind !== 'failed') throw e;
+    if (isNetworkError(e) || !getConnection().online) throw new ScanError('offline', OFFLINE_SCAN_MESSAGE);
+    throw e;
+  }
+}
+
 export function supabaseScanService(client: TypedSupabaseClient, deps: Deps): ScanService {
   return {
-    async upload(photoUri) {
+    upload: (photoUri) => offlineAware(async () => {
       const { data: session } = await client.auth.getSession();
       const userId = session.session?.user.id;
       if (!userId) throw new ScanError('failed', 'Not signed in. Check your connection and restart the app.');
@@ -84,19 +99,22 @@ export function supabaseScanService(client: TypedSupabaseClient, deps: Deps): Sc
       const { data, error } = await client.from('receipts').insert({ image_path: path }).select('id').single();
       if (error) throw new ScanError('failed', `Could not save the receipt: ${error.message}`);
       return data.id;
-    },
+    }),
 
-    async parse(receiptId) {
+    parse: (receiptId) => offlineAware(async () => {
       const { data, error } = await client.functions.invoke<ParsedReceipt>('parse-receipt', {
         body: { receiptId },
       });
+      if (error && !(error instanceof FunctionsHttpError) && isNetworkError(error)) {
+        throw new ScanError('offline', OFFLINE_SCAN_MESSAGE);
+      }
       if (error) {
         const status = error instanceof FunctionsHttpError ? (error.context as Response).status : undefined;
         throw scanErrorFromStatus(status);
       }
       if (!data || !Array.isArray(data.products)) throw scanErrorFromStatus(undefined);
       return data;
-    },
+    }),
   };
 }
 

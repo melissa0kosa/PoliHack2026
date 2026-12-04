@@ -58,9 +58,20 @@ describe('supabaseScanService', () => {
     await expect(supabaseScanService(client, deps).parse('receipt-1')).rejects.toMatchObject({ kind });
   });
 
-  it('treats network errors as failed', async () => {
-    const { client } = fakeClient({ invokeError: new Error('Failed to fetch') });
-    await expect(supabaseScanService(client, deps).parse('receipt-1')).rejects.toMatchObject({ kind: 'failed' });
+  it('says the scan needs internet when the server cannot be reached', async () => {
+    const { client } = fakeClient({ invokeError: new Error('Failed to send a request to the Edge Function') });
+    await expect(supabaseScanService(client, deps).parse('receipt-1')).rejects.toMatchObject({
+      kind: 'offline',
+      message: expect.stringMatching(/offline/),
+    });
+  });
+
+  it('says the scan needs internet when the upload cannot reach the server', async () => {
+    const offlineDeps = { ...deps, readFile: async () => Promise.reject(new TypeError('Network request failed')) };
+    const { client } = fakeClient();
+    await expect(supabaseScanService(client, offlineDeps).upload('file:///photo.jpg')).rejects.toMatchObject({
+      kind: 'offline',
+    });
   });
 });
 

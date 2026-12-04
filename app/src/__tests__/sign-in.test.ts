@@ -1,4 +1,5 @@
-import { signInOnStart } from '@/lib/sign-in';
+import { memoryStorage } from '@/lib/offline-queue';
+import { LAST_USER_KEY, signInOnStart } from '@/lib/sign-in';
 
 function fakeClient({
   sessionUserId,
@@ -63,6 +64,35 @@ describe('signInOnStart', () => {
     await expect(signInOnStart(null, 'Supabase is not configured')).resolves.toEqual({
       status: 'offline',
       reason: 'Supabase is not configured',
+    });
+  });
+
+  it('remembers who signed in, for offline starts', async () => {
+    const storage = memoryStorage();
+    await signInOnStart(fakeClient({ anonUserId: 'anon-1' }).client, null, storage);
+    expect(storage.data.get(LAST_USER_KEY)).toBe('anon-1');
+  });
+
+  it('opens the last user’s saved data when Supabase cannot be reached', async () => {
+    const storage = memoryStorage({ [LAST_USER_KEY]: 'u1' });
+    await expect(signInOnStart(fakeClient({ throws: true }).client, null, storage)).resolves.toEqual({
+      status: 'signedIn',
+      userId: 'u1',
+    });
+  });
+
+  it('opens the last user’s saved data when sign-in fails for network reasons', async () => {
+    const storage = memoryStorage({ [LAST_USER_KEY]: 'u1' });
+    const { client } = fakeClient({ anonError: 'TypeError: Network request failed' });
+    await expect(signInOnStart(client, null, storage)).resolves.toEqual({ status: 'signedIn', userId: 'u1' });
+  });
+
+  it('does not hide a real sign-in refusal behind the saved user', async () => {
+    const storage = memoryStorage({ [LAST_USER_KEY]: 'u1' });
+    const { client } = fakeClient({ anonError: 'Anonymous sign-ins are disabled' });
+    await expect(signInOnStart(client, null, storage)).resolves.toEqual({
+      status: 'offline',
+      reason: 'Anonymous sign-ins are disabled',
     });
   });
 });

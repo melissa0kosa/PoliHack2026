@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -14,6 +15,7 @@ import {
   type ShoppingRepo,
   type Suggestion,
 } from './shopping';
+import { offlineShoppingRepo as withOfflineSupport } from './shopping-offline';
 import { supabase } from './supabase';
 
 type LoadStatus = 'loading' | 'ready' | 'error';
@@ -42,15 +44,34 @@ function offlineShoppingRepo(): ShoppingRepo {
   return offlineRepo;
 }
 
-/** Online: Supabase. Offline: sample data in memory. `override` is for tests. */
+/**
+ * One repository per signed-in user, shared by every screen, so there is a single
+ * offline queue (two queues flushing the same saved changes could send them twice).
+ */
+let signedInRepo: { userId: string; repo: ShoppingRepo } | null = null;
+function savedShoppingRepo(userId: string): ShoppingRepo {
+  if (signedInRepo?.userId !== userId && supabase) {
+    signedInRepo = {
+      userId,
+      repo: withOfflineSupport({ remote: supabaseShoppingRepo(supabase), storage: AsyncStorage, userId }),
+    };
+  }
+  return signedInRepo!.repo;
+}
+
+/**
+ * Signed in: Supabase, with a copy saved on the phone and offline changes queued (#16).
+ * Never signed in and no connection: sample data in memory. `override` is for tests.
+ */
 export function useShoppingRepo(override?: ShoppingRepo): ShoppingRepo | null {
   const auth = useAuth();
+  const userId = auth.status === 'signedIn' ? auth.userId : null;
   return useMemo(() => {
     if (override) return override;
-    if (auth.status === 'signedIn' && supabase) return supabaseShoppingRepo(supabase);
+    if (userId && supabase) return savedShoppingRepo(userId);
     if (auth.status === 'offline') return offlineShoppingRepo();
     return null;
-  }, [override, auth.status]);
+  }, [override, auth.status, userId]);
 }
 
 const listListeners = new Set<() => void>();
