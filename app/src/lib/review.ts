@@ -12,6 +12,8 @@ export type DraftItem = {
   quantity: number;
   unit: string | null;
   expiry: string;
+  /** The AI was unsure about this line; highlighted until the user edits it. */
+  uncertain: boolean;
   /** `manual` once the user changes the suggested date. */
   expirySource: 'suggested' | 'manual';
 };
@@ -50,6 +52,7 @@ export function draftsFromReceipt(receipt: ParsedReceipt, today: string): DraftI
       unit: p.unit?.trim() || null,
       expiry: addDays(base, shelfLife),
       expirySource: 'suggested',
+      uncertain: p.uncertain === true,
     };
   });
 }

@@ -58,6 +58,7 @@ export function ReviewList({ receipt, receiptId, onSubmit, onDone, pickDate }: P
   };
 
   const emptyName = drafts.some((d) => d.name.trim() === '');
+  const uncertainCount = drafts.filter((d) => d.uncertain).length;
   const canSave = drafts.length > 0 && !emptyName && !saving;
 
   const save = async () => {
@@ -89,6 +90,13 @@ export function ReviewList({ receipt, receiptId, onSubmit, onDone, pickDate }: P
             <ThemedText type="small" themeColor="textSecondary">
               Check the expiry dates (tap to change). Swipe left to remove a wrong line.
             </ThemedText>
+            {uncertainCount > 0 && (
+              <ThemedText type="small" style={{ color: ExpiryColors.soon.fg }}>
+                {uncertainCount === 1
+                  ? '1 line was hard to read. Check it, marked below.'
+                  : `${uncertainCount} lines were hard to read. Check them, marked below.`}
+              </ThemedText>
+            )}
           </View>
         }
         ListEmptyComponent={
@@ -103,8 +111,10 @@ export function ReviewList({ receipt, receiptId, onSubmit, onDone, pickDate }: P
           <ReviewRow
             draft={item}
             today={today}
-            onRename={(name) => change(item.key, { name })}
-            onPickDate={() => openDate(item.expiry, (expiry) => change(item.key, { expiry, expirySource: 'manual' }))}
+            onRename={(name) => change(item.key, { name, uncertain: false })}
+            onPickDate={() =>
+              openDate(item.expiry, (expiry) => change(item.key, { expiry, expirySource: 'manual', uncertain: false }))
+            }
             onRemove={() => remove(item.key)}
           />
         )}
@@ -183,7 +193,7 @@ function ReviewRow({ draft, today, onRename, onPickDate, onRemove }: RowProps) {
       onSwipeableOpen={onRemove}>
       <View
         testID={`review-${draft.key}`}
-        style={[styles.row, { backgroundColor: theme.background }]}
+        style={[styles.row, { backgroundColor: draft.uncertain ? ExpiryColors.soon.bg : theme.background }]}
         accessible={false}
         accessibilityActions={[{ name: 'remove', label: 'Remove this line' }]}
         onAccessibilityAction={(e) => e.nativeEvent.actionName === 'remove' && onRemove()}>
@@ -197,6 +207,11 @@ function ReviewRow({ draft, today, onRename, onPickDate, onRemove }: RowProps) {
             accessibilityLabel={`Name for ${draft.rawName || 'product'}`}
             style={[styles.name, { color: theme.text }]}
           />
+          {draft.uncertain && (
+            <ThemedText type="smallBold" style={{ color: ExpiryColors.soon.fg }}>
+              ⚠ Check this line
+            </ThemedText>
+          )}
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {formatQuantity(draft)}
             {showRaw ? `  ·  ${draft.rawName}` : ''}

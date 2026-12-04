@@ -130,6 +130,18 @@ describe('Review screen', () => {
   });
 });
 
+describe('uncertain lines', () => {
+  it('are flagged until the user edits them', async () => {
+    const r = receipt(today(), 2);
+    r.products[1] = { ...r.products[1], uncertain: true };
+    await renderReview(r);
+    expect(screen.getByText('1 line was hard to read. Check it, marked below.')).toBeTruthy();
+    expect(screen.getByText('⚠ Check this line')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Name for PIEPT PUI'), 'Piept de pui dezosat');
+    expect(screen.queryByText('⚠ Check this line')).toBeNull();
+  });
+});
+
 describe('memoryItemsRepo.addMany', () => {
   it('adds every reviewed product as active', async () => {
     const repo = memoryItemsRepo();

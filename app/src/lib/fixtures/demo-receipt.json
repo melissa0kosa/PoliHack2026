@@ -8,7 +8,8 @@
       "category": "dairy",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 7
+      "shelfLifeDays": 7,
+      "uncertain": false
     },
     {
       "rawName": "Pina Colada",
@@ -16,7 +17,8 @@
       "category": "drinks",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 365
+      "shelfLifeDays": 365,
+      "uncertain": false
     },
     {
       "rawName": "Mukawa Sushi Set",
@@ -24,7 +26,8 @@
       "category": "ready-meals",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 2
+      "shelfLifeDays": 2,
+      "uncertain": false
     },
     {
       "rawName": "Mousse",
@@ -32,7 +35,8 @@
       "category": "ready-meals",
       "quantity": 2,
       "unit": "buc",
-      "shelfLifeDays": 3
+      "shelfLifeDays": 3,
+      "uncertain": false
     },
     {
       "rawName": "Orez cu lapte High Protein",
@@ -40,7 +44,8 @@
       "category": "dairy",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 30
+      "shelfLifeDays": 30,
+      "uncertain": false
     },
     {
       "rawName": "Cannelloni Bolognese",
@@ -48,7 +53,8 @@
       "category": "ready-meals",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 3
+      "shelfLifeDays": 3,
+      "uncertain": false
     },
     {
       "rawName": "Lasagna Bolognese(porc)",
@@ -56,7 +62,8 @@
       "category": "ready-meals",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 3
+      "shelfLifeDays": 3,
+      "uncertain": false
     },
     {
       "rawName": "Fructe congelate",
@@ -64,7 +71,8 @@
       "category": "frozen",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 365
+      "shelfLifeDays": 365,
+      "uncertain": false
     },
     {
       "rawName": "Banane",
@@ -72,7 +80,8 @@
       "category": "produce",
       "quantity": 1.164,
       "unit": "kg",
-      "shelfLifeDays": 7
+      "shelfLifeDays": 7,
+      "uncertain": false
     },
     {
       "rawName": "Smochine uscate",
@@ -80,7 +89,8 @@
       "category": "pantry",
       "quantity": 2,
       "unit": "buc",
-      "shelfLifeDays": 365
+      "shelfLifeDays": 365,
+      "uncertain": false
     },
     {
       "rawName": "Desert Savarina",
@@ -88,7 +98,8 @@
       "category": "ready-meals",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 3
+      "shelfLifeDays": 3,
+      "uncertain": false
     },
     {
       "rawName": "Mango deshidratat",
@@ -96,7 +107,8 @@
       "category": "pantry",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 365
+      "shelfLifeDays": 365,
+      "uncertain": false
     },
     {
       "rawName": "PM Mix nuci Caju meris.",
@@ -104,7 +116,8 @@
       "category": "pantry",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 365
+      "shelfLifeDays": 365,
+      "uncertain": false
     },
     {
       "rawName": "Painici cu ciocolata",
@@ -112,7 +125,8 @@
       "category": "bakery",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 7
+      "shelfLifeDays": 7,
+      "uncertain": false
     },
     {
       "rawName": "Mini prajitura cu cacao",
@@ -120,7 +134,8 @@
       "category": "bakery",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 7
+      "shelfLifeDays": 7,
+      "uncertain": false
     },
     {
       "rawName": "Mini prajit. lapte",
@@ -128,7 +143,8 @@
       "category": "bakery",
       "quantity": 1,
       "unit": "buc",
-      "shelfLifeDays": 7
+      "shelfLifeDays": 7,
+      "uncertain": false
     }
   ]
 }
