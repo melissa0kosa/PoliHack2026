@@ -1,0 +1,107 @@
+// Run with: deno test supabase/functions/parse-receipt/  (never calls the real AI)
+import { assert, assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
+import type { ChatMessage, Complete } from "../_shared/ai.ts";
+import { buildMessages, DEFAULT_SHELF_LIFE, type ParsedProduct, parseReceipt, readReceipt, ReceiptError } from "./receipt.ts";
+import demo from "./fixtures/demo-receipt.json" with { type: "json" };
+
+const IMG = "data:image/jpeg;base64,QUJD";
+
+const reply = (products: unknown[], extra: Record<string, unknown> = {}) =>
+  JSON.stringify({ store: "Lidl", purchaseDate: "2026-12-03", products, ...extra });
+
+const milk: ParsedProduct = { rawName: "LAPTE ZUZU 1.5% 1L", name: "Lapte Zuzu 1.5%", category: "dairy", quantity: 1, unit: "l", shelfLifeDays: 7 };
+
+Deno.test("buildMessages sends the image to the model", () => {
+  const msgs = buildMessages(IMG);
+  assertEquals(msgs[0].role, "system");
+  const parts = msgs[1].content as { type: string }[];
+  assertEquals(parts.map((p) => p.type), ["text", "image_url"]);
+});
+
+Deno.test("parseReceipt keeps a clean product as is", () => {
+  const r = parseReceipt(reply([milk]));
+  assertEquals(r, { store: "Lidl", purchaseDate: "2026-12-03", products: [milk] });
+});
+
+Deno.test("parseReceipt accepts fenced JSON with prose around it", () => {
+  const r = parseReceipt("Here you go:\n```json\n" + reply([milk]) + "\n```");
+  assertEquals(r.products.length, 1);
+});
+
+Deno.test("parseReceipt drops non-food lines the model let through", () => {
+  const r = parseReceipt(reply([
+    milk,
+    { rawName: "PUNGA RAFIE", name: "Pungă", category: "other" },
+    { rawName: "GARANTIE SGR", name: "Garanție SGR", category: "other" },
+    { rawName: "TOTAL", name: "Total", category: "other" },
+  ]));
+  assertEquals(r.products.map((p) => p.name), ["Lapte Zuzu 1.5%"]);
+});
+
+Deno.test("parseReceipt repairs bad fields instead of failing", () => {
+  const r = parseReceipt(reply([
+    { rawName: "  CASCAVAL   RUCAR ", category: "Dairy", quantity: "0,412", unit: "KG", shelfLifeDays: -5 },
+    { name: "Suc portocale", category: "beverages", quantity: 0, unit: "bottle", shelfLifeDays: "abc" },
+    { name: "Mere", category: "fruit", unit: "bucati" },
+    { name: "Ceva", category: "spaceship" },
+  ]));
+  assertEquals(r.products[0], {
+    rawName: "CASCAVAL RUCAR", name: "CASCAVAL RUCAR", category: "dairy",
+    quantity: 0.412, unit: "kg", shelfLifeDays: DEFAULT_SHELF_LIFE.dairy,
+  });
+  assertEquals(r.products[1].category, "drinks");
+  assertEquals(r.products[1].quantity, 1);
+  assertEquals(r.products[1].unit, null);
+  assertEquals(r.products[1].shelfLifeDays, DEFAULT_SHELF_LIFE.drinks);
+  assertEquals(r.products[2].category, "produce");
+  assertEquals(r.products[2].unit, "buc");
+  assertEquals(r.products[3].category, "other");
+});
+
+Deno.test("parseReceipt skips entries with no name and non-objects", () => {
+  const r = parseReceipt(reply([null, "x", { category: "dairy" }, milk]));
+  assertEquals(r.products.length, 1);
+});
+
+Deno.test("parseReceipt normalises dates and store", () => {
+  assertEquals(parseReceipt(reply([], { purchaseDate: "03.12.2026" })).purchaseDate, "2026-12-03");
+  assertEquals(parseReceipt(reply([], { purchaseDate: "2026-02-31" })).purchaseDate, null);
+  assertEquals(parseReceipt(reply([], { purchaseDate: "ieri" })).purchaseDate, null);
+  assertEquals(parseReceipt(reply([], { store: "  " })).store, null);
+});
+
+Deno.test("parseReceipt returns no products for a non-receipt", () => {
+  assertEquals(parseReceipt('{"store":null,"purchaseDate":null,"products":[]}').products, []);
+});
+
+Deno.test("parseReceipt rejects replies without a products array", () => {
+  assertThrows(() => parseReceipt("I cannot read this image."), ReceiptError, "not valid JSON");
+  assertThrows(() => parseReceipt('{"items":[]}'), ReceiptError, "products");
+});
+
+Deno.test("readReceipt retries once with the error, then succeeds", async () => {
+  const seen: ChatMessage[][] = [];
+  const replies = ["sorry, no json", reply([milk])];
+  const complete: Complete = (messages) => {
+    seen.push([...messages]);
+    return Promise.resolve(replies.shift()!);
+  };
+  const r = await readReceipt({ imageUrl: IMG, complete });
+  assertEquals(r.products, [milk]);
+  assertEquals(seen.length, 2);
+  assert(String(seen[1].at(-1)!.content).includes("not usable"));
+});
+
+Deno.test("readReceipt gives up after the allowed attempts", async () => {
+  let calls = 0;
+  const complete: Complete = () => {
+    calls++;
+    return Promise.resolve("still no json");
+  };
+  await assertRejects(() => readReceipt({ imageUrl: IMG, complete, attempts: 2 }), ReceiptError);
+  assertEquals(calls, 2);
+});
+
+Deno.test("demo fixture passes validation unchanged", () => {
+  assertEquals(parseReceipt(JSON.stringify(demo)) as unknown, demo as unknown);
+});
