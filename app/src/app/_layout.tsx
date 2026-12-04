@@ -34,6 +34,8 @@ export default function RootLayout() {
             <Stack>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="item/[id]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="scan" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="review/[receiptId]" />
             </Stack>
           </ThemeProvider>
         </ItemsProvider>

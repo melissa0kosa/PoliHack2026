@@ -25,6 +25,9 @@ npx expo start                         # scan the QR code with Expo Go on your p
 - Without `app/.env`, or if sign-in fails, the app still opens and shows an
   "Offline mode" banner with the reason. Anonymous sign-ins must be enabled in the hosted
   project (Authentication → Sign In / Providers).
+- Receipt scans call the deployed `parse-receipt` function, which shares one ~50/day AI quota.
+  While testing the app, set `EXPO_PUBLIC_DEMO_SCAN=true` in `app/.env` to get a saved sample
+  receipt instead (offline mode does this automatically).
 - Checks to run before committing: `npx tsc --noEmit`, `npx expo lint`, `npm test`.
 - The Supabase client in `app/src/lib/supabase.ts` is typed with
   `supabase/types/database.types.ts`.

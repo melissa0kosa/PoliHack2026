@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
 
 import { FridgeList } from '@/components/fridge-list';
 
@@ -14,10 +13,7 @@ export default function FridgeScreen() {
             : { pathname: '/item/[id]', params: { id: 'new', leftover: target.leftover ? '1' : '0' } },
         )
       }
-      onScanReceipt={() =>
-        // Replaced by the scan screen in issue #5.
-        Alert.alert('Coming soon', 'Receipt scanning is not ready yet. Add products manually for now.')
-      }
+      onScanReceipt={() => router.push('/scan')}
     />
   );
 }

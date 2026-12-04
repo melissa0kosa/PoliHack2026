@@ -1,0 +1,134 @@
+{
+  "store": "Lidl",
+  "purchaseDate": "2026-06-20",
+  "products": [
+    {
+      "rawName": "Lapte proaspet 3,5%",
+      "name": "Lapte proaspet 3,5%",
+      "category": "dairy",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 7
+    },
+    {
+      "rawName": "Pina Colada",
+      "name": "Pina Colada",
+      "category": "drinks",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "Mukawa Sushi Set",
+      "name": "Mukawa Sushi Set",
+      "category": "ready-meals",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 2
+    },
+    {
+      "rawName": "Mousse",
+      "name": "Mousse",
+      "category": "ready-meals",
+      "quantity": 2,
+      "unit": "buc",
+      "shelfLifeDays": 3
+    },
+    {
+      "rawName": "Orez cu lapte High Protein",
+      "name": "Orez cu lapte High Protein",
+      "category": "dairy",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 30
+    },
+    {
+      "rawName": "Cannelloni Bolognese",
+      "name": "Cannelloni Bolognese",
+      "category": "ready-meals",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 3
+    },
+    {
+      "rawName": "Lasagna Bolognese(porc)",
+      "name": "Lasagna Bolognese(porc)",
+      "category": "ready-meals",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 3
+    },
+    {
+      "rawName": "Fructe congelate",
+      "name": "Fructe congelate",
+      "category": "frozen",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "Banane",
+      "name": "Banane",
+      "category": "produce",
+      "quantity": 1.164,
+      "unit": "kg",
+      "shelfLifeDays": 7
+    },
+    {
+      "rawName": "Smochine uscate",
+      "name": "Smochine uscate",
+      "category": "pantry",
+      "quantity": 2,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "Desert Savarina",
+      "name": "Desert Savarina",
+      "category": "ready-meals",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 3
+    },
+    {
+      "rawName": "Mango deshidratat",
+      "name": "Mango deshidratat",
+      "category": "pantry",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "PM Mix nuci Caju meris.",
+      "name": "PM Mix nuci Caju meris.",
+      "category": "pantry",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 365
+    },
+    {
+      "rawName": "Painici cu ciocolata",
+      "name": "Painici cu ciocolata",
+      "category": "bakery",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 7
+    },
+    {
+      "rawName": "Mini prajitura cu cacao",
+      "name": "Mini prajitura cu cacao",
+      "category": "bakery",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 7
+    },
+    {
+      "rawName": "Mini prajit. lapte",
+      "name": "Mini prajit. lapte",
+      "category": "bakery",
+      "quantity": 1,
+      "unit": "buc",
+      "shelfLifeDays": 7
+    }
+  ]
+}
