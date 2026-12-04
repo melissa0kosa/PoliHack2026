@@ -1,12 +1,6 @@
-import { EmptyState } from '@/components/empty-state';
+import { ShoppingList } from '@/components/shopping/shopping-list';
 
-/** Learned shopping list and favourites (built in issue #12). */
+/** Learned shopping list and favourites (issue #12). */
 export default function ShoppingScreen() {
-  return (
-    <EmptyState
-      title="Shopping list"
-      heading="Nothing to buy yet"
-      message="Suggestions appear as the app learns what you buy."
-    />
-  );
+  return <ShoppingList />;
 }
