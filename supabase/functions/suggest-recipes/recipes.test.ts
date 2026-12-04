@@ -113,10 +113,25 @@ Deno.test("invalid JSON is retried once, with the error explained to the model",
   assert(text(retry.at(-1)).includes("ONLY the JSON"));
 });
 
-Deno.test("two unusable replies give a RecipeError", async () => {
-  const ai = mockProvider("nope", '{"recipes": []}');
+Deno.test("two unusable replies are retried; the third try can still succeed", async () => {
+  const ai = mockProvider("nope", '{"recipes": []}', JSON.stringify({ recipes: [recipe()] }));
+  const out = await suggestRecipes({ items: ITEMS, today: TODAY, complete: ai.complete });
+  assertEquals(ai.calls.length, 3);
+  assertEquals(out.length, 1);
+});
+
+Deno.test("three unusable replies give a RecipeError", async () => {
+  const ai = mockProvider("nope", '{"recipes": []}', "still nope");
   await assertRejects(() => suggestRecipes({ items: ITEMS, today: TODAY, complete: ai.complete }), RecipeError);
-  assertEquals(ai.calls.length, 2);
+  assertEquals(ai.calls.length, 3);
+});
+
+Deno.test("Romanian prompt asks for correct Romanian and keeps product names", () => {
+  const [ro] = buildMessages(ITEMS, TODAY, 3, "ro");
+  assert(text(ro).includes("do not invent words"));
+  assert(text(ro).includes("Ouă means eggs"));
+  const [en] = buildMessages(ITEMS, TODAY, 3, "en");
+  assert(!text(en).includes("do not invent words"));
 });
 
 Deno.test("provider failures are not retried as bad JSON", async () => {

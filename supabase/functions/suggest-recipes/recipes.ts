@@ -35,13 +35,15 @@ export interface SuggestOptions {
   maxRecipes?: number;
   language?: Language;
   complete: Complete;
-  /** Total attempts, including the first. */
+  /** Total attempts, including the first (default DEFAULT_ATTEMPTS). */
   attempts?: number;
 }
 
 export const EXPIRING_WITHIN_DAYS = 3;
 export const DEFAULT_MAX_RECIPES = 3;
 export const MAX_RECIPES_LIMIT = 5;
+/** The free model sometimes gives unusable JSON twice in a row (seen in #9 testing). */
+export const DEFAULT_ATTEMPTS = 3;
 const DAY_MS = 86_400_000;
 
 export class RecipeError extends Error {
@@ -91,6 +93,12 @@ export function buildMessages(items: FridgeItem[], today: string, maxRecipes: nu
     `Use items that expire within ${EXPIRING_WITHIN_DAYS} days (daysToExpiry <= ${EXPIRING_WITHIN_DAYS}) first; expired items (negative days) must not be used.`,
     "Keep missing ingredients to a minimum. Salt, pepper, oil and water are always available: do not list them.",
     `Write titles, ingredients and steps in ${lang}.`,
+    ...(language === "ro"
+      ? [
+        "Use correct, simple Romanian with diacritics (ă, â, î, ș, ț) and common cooking words; do not invent words.",
+        "Keep the user's product names exactly as given (e.g. Ouă means eggs) and never translate them into other foods.",
+      ]
+      : []),
     "Reply with ONLY a JSON object, no markdown, no comments, in exactly this shape:",
     '{"recipes":[{"title":"string","minutes":number,"ingredientsOwned":["item names from the list"],' +
     '"ingredientsMissing":["string"],"usesExpiring":["owned items that expire within 3 days"],"steps":["string"]}]}',
@@ -174,7 +182,7 @@ export async function suggestRecipes(opts: SuggestOptions): Promise<Recipe[]> {
   if (usable.length === 0) return []; // nothing to cook with: do not spend an AI request
   const maxRecipes = clampMaxRecipes(opts.maxRecipes);
   const language: Language = opts.language === "en" ? "en" : "ro";
-  const attempts = Math.max(1, opts.attempts ?? 2);
+  const attempts = Math.max(1, opts.attempts ?? DEFAULT_ATTEMPTS);
 
   const messages = buildMessages(usable, opts.today, maxRecipes, language);
   let lastError: RecipeError | undefined;
