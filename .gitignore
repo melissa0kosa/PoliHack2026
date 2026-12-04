@@ -1,18 +1,20 @@
-# Firebase
-.firebase/
-*-debug.log
-functions/node_modules/
-functions/lib/
-functions/.secret.local
-functions/.env.local
+# Secrets (never commit)
+.env
+.env.*
+!.env.example
+supabase/functions/.env
+supabase/.temp/
+supabase/.branches/
 
-# Flutter / Dart
-.dart_tool/
-build/
-*.iml
-.idea/
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
 
 # OS / editors
 .DS_Store
 Thumbs.db
 .vscode/
+.idea/

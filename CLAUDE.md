@@ -4,8 +4,8 @@ Rules for every agent (Claude or otherwise) working in this repository.
 
 ## Project
 
-Smart Fridge: a Flutter mobile app with a Firebase backend that scans store receipts,
-tracks expiry dates, suggests zero-waste recipes and builds a learned shopping list.
+Smart Fridge: an Expo (React Native, TypeScript) mobile app with a Supabase backend
+that scans store receipts, tracks expiry dates, suggests zero-waste recipes and builds a learned shopping list.
 The design lives in `docs/superpowers/specs/2026-12-04-smart-fridge-design.md`; read it
 before starting any task.
 
@@ -41,3 +41,9 @@ before starting any task.
    git push origin main
    ```
    If the merge has conflicts, resolve them, re-run the verification step, and only then push.
+
+## Cost rule
+
+Use only free services that need no credit card (Supabase free plan, Expo Go, free AI
+tiers such as Groq). Never add a dependency or service that requires payment.
+Never commit API keys: secrets go in `supabase/functions/.env` (gitignored).

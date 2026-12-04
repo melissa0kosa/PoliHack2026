@@ -1,6 +1,6 @@
 # Smart Fridge — Design
 
-Date: 2026-12-04 · Status: approach approved (Flutter + Firebase), design awaiting team review
+Date: 2026-12-04 · Status: stack changed to Expo + Supabase + free AI (no paid services)
 
 ## Intent
 
@@ -25,116 +25,122 @@ Why it matters: EU households waste about 69 kg of food per person per year (Eur
 3. **Smart shopping list.** Suggestions learned from the user's history (how often a
    product is bought, whether it runs out or gets thrown away), plus **favourite
    products** that the user stars.
-4. **Expiry reminders.** One daily notification about items expiring soon, not one per item.
+4. **Expiry reminders.** One daily local notification about items expiring soon.
 5. **Leftovers.** A cooked dish can be added as a leftover with a short default expiry
    (3 days, editable).
 
 ## Non-goals (for the hackathon)
 
 - Real supermarket integrations (Mega Image, Lidl, Kaufland…). None offers a public API.
-  Discounted offers may be shown from a hand-made mock file as a stretch goal and
-  presented as roadmap.
+  Discounted offers may be shown from a hand-made mock file as a stretch goal.
 - Family / shared households, barcode databases, nutrition tracking.
-- App store releases. We demo on Android (iOS only if it works for free).
+- App store releases. We demo through Expo Go on our own phones.
 
 ## Anti-goals
 
+- Anything that needs a credit card or a paid plan.
 - Typing-heavy flows. If adding a receipt takes longer than ~1 minute, we failed.
 - Notification spam.
-- AI API keys inside the app binary.
+- AI API keys inside the app bundle.
 
 ## Approaches considered
 
 | Approach | Trade-off | Decision |
 | --- | --- | --- |
-| Flutter + Firebase + vision LLM in a Cloud Function | Least server code; official Flutter–Firebase packages; key stays server-side | **Chosen** (mentors' recommendation, confirmed by team) |
-| React Native (Expo) + Supabase | Faster if the team knows JS; SQL is nice for expiry queries | Not chosen: team goes with Flutter |
-| Flutter + own FastAPI server | Full control, but more to build and host in 48 h | Not chosen |
-| On-device OCR (ML Kit) only | Free, private, but cannot decode cryptic receipt names | Not chosen; could be a later cost optimisation |
+| Flutter + Firebase + Claude in Cloud Functions | Needs the Blaze plan (card) and paid Claude credits | Dropped: requires payment |
+| Flutter + Firebase free plan + Gemini via Firebase AI Logic | Free, but team does not want Gemini; logic all in app | Not chosen |
+| **Expo (React Native, TypeScript) + Supabase free plan + free open vision model (Groq)** | Free with no card; AI key stays in Edge Function secrets; Postgres suits expiry and history queries; Expo Go runs on phones without Android Studio | **Chosen** |
 
 ## Architecture
 
 ```
-Flutter app (Android/iOS)
-  ├─ Firebase Auth (anonymous sign-in; Google sign-in optional)
-  ├─ Cloud Firestore (inventory, receipts, favourites, shopping list)
-  ├─ Cloud Storage (receipt photos)
-  ├─ Firebase Cloud Messaging (daily expiry notification)
-  └─ Callable Cloud Functions (TypeScript, Node)
-        ├─ parseReceipt   → Claude vision model → products JSON
-        ├─ suggestRecipes → Claude → recipes JSON
-        ├─ suggestShoppingList → rules over purchase history (no LLM needed)
-        └─ dailyExpiryDigest (scheduled) → FCM
+Expo app (React Native + TypeScript, tested on phones with Expo Go)
+  ├─ Supabase Auth (anonymous sign-in)
+  ├─ Supabase Postgres (items, receipts, favourites, shopping list) with row-level security
+  ├─ Supabase Storage (receipt photos, private bucket)
+  ├─ expo-notifications (daily local reminder, scheduled on the phone)
+  └─ Supabase Edge Functions (Deno, TypeScript)
+        ├─ parse-receipt   → AI provider → products JSON
+        ├─ suggest-recipes → AI provider → recipes JSON
+        └─ _shared/ai.ts   → one adapter: groq | openrouter | claude, chosen by AI_PROVIDER
 ```
 
-The Anthropic API key is stored as a Firebase Functions secret. Model: `claude-sonnet-5-5`
-(builder may switch to `claude-haiku-5-5` if latency or cost is a problem).
+**AI provider.** Default `groq` with a free vision-capable open model (no card, about 250
+requests/day). `openrouter` free models are the backup. `claude` is supported by the
+adapter in case the team gets Anthropic credits (e.g. from sponsors); switching is one
+secret. Keys live only in Edge Function secrets (`supabase/functions/.env` locally,
+gitignored; template in `.env.example`). Model names are config, since free model lists
+change often.
 
-## Data model (Firestore)
+The shopping list suggestions are plain SQL (a Postgres function) — no AI needed.
 
-Everything lives under `users/{uid}` so security rules are simply "only the owner".
+## Data model (Postgres, schema `public`, all tables have `user_id uuid` = `auth.uid()` with RLS "owner only")
 
-- `users/{uid}`: `createdAt`, `fcmToken`, `notifyHour` (default 18)
-- `users/{uid}/items/{itemId}`
-  - `name` (clean), `rawName` (receipt line), `category`
-  - `quantity`, `unit`
-  - `expiryDate`, `expirySource` (`manual` | `suggested`)
-  - `status` (`active` | `consumed` | `wasted`), `statusChangedAt`
-  - `isLeftover` (bool), `addedAt`, `receiptId` (nullable)
-- `users/{uid}/receipts/{receiptId}`: `imagePath`, `store`, `purchaseDate`,
-  `status` (`uploaded` | `parsed` | `failed`), `lines` (parsed result)
-- `users/{uid}/favorites/{productKey}`: `name`, `category`
-- `users/{uid}/shoppingList/{entryId}`: `name`, `category`,
-  `reason` (`favorite` | `runningOut` | `frequent` | `manual`), `checked`
+- `items`: `id`, `user_id`, `name`, `raw_name`, `product_key`, `category`, `quantity`,
+  `unit`, `expiry_date`, `expiry_source` (`manual` | `suggested`), `status`
+  (`active` | `consumed` | `wasted`), `status_changed_at`, `is_leftover`, `added_at`, `receipt_id`
+- `receipts`: `id`, `user_id`, `image_path`, `store`, `purchase_date`, `status`
+  (`uploaded` | `parsed` | `failed`), `lines` (jsonb)
+- `favorites`: `user_id`, `product_key`, `name`, `category` (primary key user_id + product_key)
+- `shopping_list`: `id`, `user_id`, `name`, `product_key`, `category`,
+  `reason` (`favorite` | `runningOut` | `frequent` | `manual`), `checked`, `created_at`
 
-`productKey` = lower-cased, accent-stripped clean name, used to group history.
+`product_key` = lower-cased, accent-stripped clean name, used to group history.
+Categories (fixed list): dairy, meat, fish, produce, bakery, frozen, pantry, drinks,
+ready-meals, other.
 
-## Functions — contracts
+## Function contracts
 
-**parseReceipt** `({ receiptId }) → { store, purchaseDate, products: [{ rawName, name, category, quantity, unit, shelfLifeDays }] }`
-Reads the image from Storage, sends it to Claude with a prompt that returns strict JSON.
-Non-food lines (bags, discounts, totals) are dropped. Categories come from a fixed list
-(dairy, meat, fish, produce, bakery, frozen, pantry, drinks, ready-meals, other).
+**parse-receipt** `POST { receiptId } → { store, purchaseDate, products: [{ rawName, name, category, quantity, unit, shelfLifeDays }] }`
+Downloads the photo from Storage, sends it to the AI provider with a prompt that returns
+strict JSON (validated; retried once). Non-food lines (bags, discounts, totals) dropped.
 
-**suggestRecipes** `({ maxRecipes = 3 }) → { recipes: [{ title, minutes, ingredientsOwned[], ingredientsMissing[], usesExpiring[], steps[] }] }`
-Sends active items with days-to-expiry; prompt prioritises items expiring within 3 days
-and keeps missing ingredients to a minimum.
+**suggest-recipes** `POST { maxRecipes = 3, language = "ro" | "en" } → { recipes: [{ title, minutes, ingredientsOwned[], ingredientsMissing[], usesExpiring[], steps[] }] }`
+Sends active items with days-to-expiry; prioritise items expiring within 3 days and
+minimise missing ingredients.
 
-**suggestShoppingList** `() → { suggestions: [{ name, category, reason }] }`
-Rules, not ML:
-- favourites not currently in the fridge → `favorite`
-- products bought ≥ 2 times whose predicted run-out date (last purchase + average
-  interval) is within 3 days → `runningOut`
-- products the user often throws away (`wasted` ≥ 50% of the time) are suggested less
-  often or in smaller quantity (shown as a hint)
-
-**dailyExpiryDigest** (scheduled hourly, sends to users whose `notifyHour` matches):
-one notification such as "3 items expire in the next 2 days — tap for a recipe".
+**suggest_shopping_list()** (Postgres function, called with `supabase.rpc`) → rows of
+`{ name, product_key, category, reason, hint }`:
+- favourites not currently active in the fridge → `favorite`
+- products bought ≥ 2 times whose predicted run-out (last purchase + average interval)
+  is within 3 days → `runningOut`
+- products wasted ≥ 50% of the time → `hint = 'buy less'`
 
 ## Screens
 
-1. **Fridge**: home screen, items sorted by expiry, colour states (expired / ≤ 2 days /
-   OK), swipe to mark consumed or wasted, + button (scan receipt, add manually, add leftover).
-2. **Scan receipt**: camera or gallery → upload → loading state → Review.
+1. **Fridge**: home, items sorted by expiry, colour states (expired / ≤ 2 days / OK),
+   swipe to mark consumed or wasted, + button (scan receipt, add manually, add leftover).
+2. **Scan receipt**: camera or gallery → upload → loading → Review.
 3. **Review products**: one row per parsed product with a suggested expiry chip; tap to
    change the date, delete wrong lines, then "Add to fridge".
 4. **Recipes**: cards with "uses: milk (expires tomorrow)", missing ingredients, steps.
 5. **Shopping list**: suggestions with a reason tag, manual add, check off, star = favourite.
-6. **Item detail / edit**.
+6. **Item detail / edit**, **Settings** (reminder time).
+
+Suggested libraries: Expo Router (navigation), `@supabase/supabase-js`,
+`expo-image-picker`, `expo-notifications`, TanStack Query (data fetching).
+
+## Repo layout
+
+```
+app/        Expo app (TypeScript)
+supabase/   config, migrations/ (SQL schema + RLS), functions/ (edge functions), seed.sql
+docs/       design and plans
+```
 
 ## Demo plan
 
-Seed script creates a user with ~3 weeks of purchase history so the shopping list has
-something to learn from. On stage: photograph a real Romanian receipt → review → fridge →
-"use these 3 today" recipe → shopping list with reasons.
+`supabase/seed.sql` (or a script) creates a demo user with ~3 weeks of purchase history.
+On stage: photograph a real Romanian receipt → review → fridge → "use these 3 today"
+recipe → shopping list with reasons.
 
 ## Verification (per CLAUDE.md)
 
-- App: `flutter analyze` and `flutter test` must pass.
-- Functions: `npm run lint`, `npm run build` and `npm test` in `functions/` must pass.
-- Firestore rules tested against the emulator where practical.
+- App: `npx tsc --noEmit`, `npx expo lint` and `npm test` must pass.
+- Edge functions: `deno check`, `deno lint` and `deno test` (or the Supabase CLI equivalents).
+- Database: migrations apply cleanly on a fresh local Supabase (`npx supabase db reset`).
 
 ## Left to the builder
 
-Folder structure, state management (suggested: Riverpod), exact prompts, UI styling,
-and the shelf-life table per category.
+Exact prompts and model names, UI styling, state management details, and the shelf-life
+table per category.
