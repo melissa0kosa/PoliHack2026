@@ -1,6 +1,6 @@
 # Smart Fridge — Design
 
-Date: 2026-12-04 · Status: stack changed to Expo + Supabase + free AI via GitHub Models (no paid services)
+Date: 2026-12-04 · Status: stack changed to Expo + Supabase + free AI via OpenRouter (no paid services)
 
 ## Intent
 
@@ -49,7 +49,7 @@ Why it matters: EU households waste about 69 kg of food per person per year (Eur
 | --- | --- | --- |
 | Flutter + Firebase + Claude in Cloud Functions | Needs the Blaze plan (card) and paid Claude credits | Dropped: requires payment |
 | Flutter + Firebase free plan + Gemini via Firebase AI Logic | Free, but team does not want Gemini; logic all in app | Not chosen |
-| **Expo (React Native, TypeScript) + Supabase free plan + free vision model via GitHub Models** | Free with no card; AI key stays in Edge Function secrets; Postgres suits expiry and history queries; Expo Go runs on phones without Android Studio | **Chosen** |
+| **Expo (React Native, TypeScript) + Supabase free plan + free vision model via OpenRouter** | Free with no card; AI key stays in Edge Function secrets; Postgres suits expiry and history queries; Expo Go runs on phones without Android Studio | **Chosen** |
 
 ## Architecture
 
@@ -62,14 +62,17 @@ Expo app (React Native + TypeScript, tested on phones with Expo Go)
   └─ Supabase Edge Functions (Deno, TypeScript)
         ├─ parse-receipt   → AI provider → products JSON
         ├─ suggest-recipes → AI provider → recipes JSON
-        └─ _shared/ai.ts   → one adapter: github | groq | openrouter | claude, chosen by AI_PROVIDER
+        └─ _shared/ai.ts   → one adapter: openrouter | github | groq | claude, chosen by AI_PROVIDER
 ```
 
-**AI provider.** Default `github`: GitHub Models (free, rate-limited, no card), a
-vision-capable model through its OpenAI-compatible endpoint, authenticated with a
-fine-grained GitHub token (Account permission "Models: read-only"). `groq` and
-`openrouter` free models are alternatives. `claude` is supported in case the team gets
-Anthropic credits (e.g. from sponsors); switching is one secret. Keys live only in Edge Function secrets (`supabase/functions/.env` locally,
+**AI provider.** Default `openrouter`: a free vision-capable model on OpenRouter (model ids
+end in `:free`; default `nvidia/nemotron-3.5-super-vl:free`, set by the `AI_MODEL` secret;
+no card, about 50 requests/day). GitHub Models was tried first, but on 2026-12-04 its API
+answered every request with a plain `OK` and no output. `github`, `groq` and `claude` stay
+as adapter options in case the team gets other access; switching is one secret.
+Free reasoning models need `reasoning: { enabled: false }` and a generous `max_tokens`
+(e.g. 400+), otherwise they spend the budget thinking and return empty content
+(see `supabase/functions/health/index.ts`). Keys live only in Edge Function secrets (`supabase/functions/.env` locally,
 gitignored; template in `.env.example`). Model names are config, since free model lists
 change often.
 
