@@ -2,7 +2,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import SettingsScreen from '@/app/settings';
+import SettingsScreen from '@/app/(tabs)/settings';
 import { loadReminderSettings, onReminderInputsChanged } from '@/lib/reminder-settings';
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage);

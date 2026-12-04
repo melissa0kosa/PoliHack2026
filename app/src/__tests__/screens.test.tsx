@@ -1,16 +1,10 @@
 import { render, screen } from '@testing-library/react-native';
 
-import FridgeScreen from '@/app/index';
-import RecipesScreen from '@/app/recipes';
-import ShoppingScreen from '@/app/shopping';
+import RecipesScreen from '@/app/(tabs)/recipes';
+import ShoppingScreen from '@/app/(tabs)/shopping';
 
+// The Fridge tab has its own tests in fridge.test.tsx.
 describe('tab screens', () => {
-  it('Fridge points to scanning the first receipt', async () => {
-    await render(<FridgeScreen />);
-    expect(screen.getByText('My fridge')).toBeTruthy();
-    expect(screen.getByText('Scan your first receipt to fill it.')).toBeTruthy();
-  });
-
   it('Recipes shows its empty state', async () => {
     await render(<RecipesScreen />);
     expect(screen.getByText('No recipes yet')).toBeTruthy();

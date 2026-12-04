@@ -1,12 +1,14 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import AppTabs from '@/components/app-tabs';
 import { ExpiryReminder } from '@/components/expiry-reminder';
 import { OfflineBanner } from '@/components/offline-banner';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { ItemsProvider } from '@/lib/items-store';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -22,13 +24,22 @@ function HideSplashWhenReady() {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
-    <AuthProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <HideSplashWhenReady />
-        <ExpiryReminder />
-        <OfflineBanner />
-        <AppTabs />
-      </ThemeProvider>
-    </AuthProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <AuthProvider>
+        <ItemsProvider>
+          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <HideSplashWhenReady />
+            <ExpiryReminder />
+            <OfflineBanner />
+            <Stack>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="item/[id]" options={{ presentation: 'modal' }} />
+            </Stack>
+          </ThemeProvider>
+        </ItemsProvider>
+      </AuthProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

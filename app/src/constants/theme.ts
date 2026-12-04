@@ -26,6 +26,17 @@ export const Colors = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
+/** Expiry colour states: text/accent (`fg`) on a tinted pill (`bg`); readable in light and dark mode. */
+export const ExpiryColors = {
+  expired: { fg: '#D93025', bg: 'rgba(217, 48, 37, 0.14)' },
+  soon: { fg: '#C27400', bg: 'rgba(242, 153, 0, 0.18)' },
+  ok: { fg: '#1E8E3E', bg: 'rgba(30, 142, 62, 0.14)' },
+  unknown: { fg: '#80868B', bg: 'rgba(128, 134, 139, 0.16)' },
+} as const;
+
+/** Accent colour for buttons. */
+export const Accent = '#208AEF';
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */
