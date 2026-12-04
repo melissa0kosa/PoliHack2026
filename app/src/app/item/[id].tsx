@@ -15,7 +15,7 @@ export default function ItemScreen() {
   const item = isNew ? undefined : items.find((i) => i.id === id);
   const isLeftover = isNew ? leftover === '1' : !!item?.is_leftover;
   const title = isNew ? (isLeftover ? 'Add leftover' : 'Add product') : 'Edit';
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/index'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
   if (!isNew && !item) {
     return (
