@@ -9,7 +9,7 @@ const IMG = "data:image/jpeg;base64,QUJD";
 const reply = (products: unknown[], extra: Record<string, unknown> = {}) =>
   JSON.stringify({ store: "Lidl", purchaseDate: "2026-12-03", products, ...extra });
 
-const milk: ParsedProduct = { rawName: "LAPTE ZUZU 1.5% 1L", name: "Lapte Zuzu 1.5%", category: "dairy", quantity: 1, unit: "l", shelfLifeDays: 7 };
+const milk: ParsedProduct = { rawName: "LAPTE ZUZU 1.5% 1L", name: "Lapte Zuzu 1.5%", category: "dairy", quantity: 1, unit: "l", shelfLifeDays: 7, uncertain: false };
 
 Deno.test("buildMessages sends the image to the model", () => {
   const msgs = buildMessages(IMG);
@@ -47,7 +47,7 @@ Deno.test("parseReceipt repairs bad fields instead of failing", () => {
   ]));
   assertEquals(r.products[0], {
     rawName: "CASCAVAL RUCAR", name: "CASCAVAL RUCAR", category: "dairy",
-    quantity: 0.412, unit: "kg", shelfLifeDays: DEFAULT_SHELF_LIFE.dairy,
+    quantity: 0.412, unit: "kg", shelfLifeDays: DEFAULT_SHELF_LIFE.dairy, uncertain: false,
   });
   assertEquals(r.products[1].category, "drinks");
   assertEquals(r.products[1].quantity, 1);
@@ -139,4 +139,46 @@ Deno.test("toStore maps receipt headers to chain names", () => {
   assertEquals(toStore("HYPERMARCHE AUCHAN"), "Auchan");
   assertEquals(toStore("Magazin Local"), "Magazin Local");
   assertEquals(toStore("  "), null);
+});
+
+Deno.test("parseReceipt keeps the uncertain flag, also when merging lines", () => {
+  const blurry = { rawName: "SN?TEL PUI", name: "Șnițel din piept de pui", category: "meat", quantity: 1, unit: "buc", uncertain: true };
+  const clear = { ...blurry, rawName: "SNITEL PUI", uncertain: false };
+  const r = parseReceipt(reply([milk, clear, blurry, { ...milk, name: "Iaurt", uncertain: "yes" }]));
+  assertEquals(r.products.map((p) => [p.name, p.uncertain]), [
+    ["Lapte Zuzu 1.5%", false], ["Șnițel din piept de pui", true], ["Iaurt", false],
+  ]);
+});
+
+Deno.test("a product listed under its quantity line and its name is counted once", () => {
+  const onion = { name: "Ceapă galbenă", category: "produce", quantity: 0.616, unit: "kg" };
+  const grapes = { name: "Struguri negri", category: "produce", quantity: 0.878, unit: "kg" };
+  const r = parseReceipt(reply([
+    { ...onion, rawName: "0.616 KG x 2.79" },
+    { ...onion, rawName: "Ceapa galbena" },
+    { ...grapes, rawName: "Struguri negri" },
+    { ...grapes, rawName: "0.878 KG x 4.99" },
+    { ...milk, rawName: "1,000 BUC x 6,99" },
+  ]));
+  assertEquals(r.products.map((p) => [p.rawName, p.quantity]), [
+    ["Ceapa galbena", 0.616],
+    ["Struguri negri", 0.878],
+    ["Lapte Zuzu 1.5%", 1],
+  ]);
+});
+
+Deno.test("real repeated lines are still added up", () => {
+  const r = parseReceipt(reply([{ ...milk, rawName: "ZUZU 1L" }, { ...milk, rawName: "ZUZU 1L" }]));
+  assertEquals(r.products[0].quantity, 2);
+});
+
+Deno.test("products in category other are flagged for the user to check", () => {
+  const r = parseReceipt(reply([{ rawName: "OALA PT UNTURA 30L", name: "Oală pentru untură 30L", category: "other" }]));
+  assertEquals(r.products[0].uncertain, true);
+});
+
+Deno.test("a bare weight as rawName also counts as a quantity line", () => {
+  const olives = { name: "Mix măsline", category: "pantry", quantity: 0.321, unit: "kg" };
+  const r = parseReceipt(reply([{ ...olives, rawName: "0.321" }, { ...olives, rawName: "MIX MASLINE" }]));
+  assertEquals(r.products.map((p) => [p.rawName, p.quantity]), [["MIX MASLINE", 0.321]]);
 });

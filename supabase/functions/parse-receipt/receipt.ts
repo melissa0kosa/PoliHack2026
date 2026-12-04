@@ -31,6 +31,8 @@ export interface ParsedProduct {
   quantity: number;
   unit: string | null;
   shelfLifeDays: number;
+  /** The line was blurry, cut off or guessed: the app should ask the user to check it. */
+  uncertain: boolean;
 }
 
 export interface ParsedReceipt {
@@ -60,9 +62,10 @@ const SYSTEM_PROMPT = [
   'Receipt layout: on Lidl, Carrefour and Kaufland the line "1,164 KG x 6,99" or "2.000 BUC x 6,09" is printed ABOVE the product it belongs to; on Auchan and Mega Image it is printed BELOW. Attach each quantity to the right product.',
   "Ignore lines that are only a barcode or number, discounts (REDUCERE), totals, VAT (TVA), payment, card, loyalty points, cashier names and the store header.",
   'Also return "store" (chain name from the header, or "COMERCIANT MEGA..." means Mega Image; null if unknown) and "purchaseDate" as YYYY-MM-DD. Romanian receipts print the DAY first: "02.09.26" and "02/09/2026" are 2 September 2026. Use null if no date is visible.',
-  "Only include lines you can actually read. Do not guess products from blurry text.",
+  '- "uncertain": true when the line is blurry, creased, cut off or partly hidden and you had to guess part of the name or quantity; otherwise false.',
+  "If you can make out the product, include it (mark it uncertain if needed). Skip a line only when you cannot tell what product it is. Never invent products that are not on the receipt.",
   "Reply with ONLY a JSON object, no markdown, in exactly this shape:",
-  '{"store":"Lidl","purchaseDate":"2026-09-24","products":[{"rawName":"LAPTE ZUZU 1.5% 1L","isFood":true,"name":"Lapte Zuzu 1.5% 1L","category":"dairy","quantity":1,"unit":"buc","shelfLifeDays":7}]}',
+  '{"store":"Lidl","purchaseDate":"2026-09-24","products":[{"rawName":"LAPTE ZUZU 1.5% 1L","isFood":true,"name":"Lapte Zuzu 1.5% 1L","category":"dairy","quantity":1,"unit":"buc","shelfLifeDays":7,"uncertain":false}]}',
   'If the image is not a receipt, reply {"store":null,"purchaseDate":null,"products":[]}.',
 ].join("\n");
 
@@ -144,6 +147,9 @@ export function toStore(v: unknown): string | null {
   return STORES.find(([re]) => re.test(s))?.[1] ?? s;
 }
 
+/** A receipt quantity line such as "0.616 KG x 2.79", "1,000 BUC x 6,99" or a bare "0.321". */
+const QUANTITY_LINE = /^[\d\s.,]+((kg|buc|g|l|ml)?\s*x\s*[\d.,]+\s*(lei|ron)?)?\s*$/i;
+
 /** A line that is only a barcode, price or quantity, not a product name. */
 const NOT_A_NAME = /^[\d\s.,x*/-]*$/i;
 
@@ -161,11 +167,16 @@ export function parseReceipt(text: string): ParsedReceipt {
   const d = data as { store?: unknown; purchaseDate?: unknown; products: unknown[] };
 
   const products: ParsedProduct[] = [];
+  // Products whose rawName was only a quantity line ("0.616 KG x 2.79"). The model
+  // sometimes lists a product twice, once under that line and once under its name;
+  // those are the same purchase and must not be added up.
+  const fromQuantityLine = new Set<ParsedProduct>();
   for (const p of d.products.slice(0, MAX_PRODUCTS)) {
     if (!p || typeof p !== "object") continue;
     const o = p as Record<string, unknown>;
-    const rawName = str(o.rawName);
-    const name = str(o.name) || rawName;
+    const name = str(o.name) || str(o.rawName);
+    const isQuantityLine = QUANTITY_LINE.test(str(o.rawName));
+    const rawName = isQuantityLine ? name : str(o.rawName);
     if (!name || NOT_A_NAME.test(name) || o.isFood === false) continue;
     if (NON_FOOD.test(name) || NON_FOOD.test(rawName)) continue;
     const category = toCategory(o.category);
@@ -177,17 +188,28 @@ export function parseReceipt(text: string): ParsedReceipt {
     // The same product on several lines (4 x Nestea) becomes one product.
     const same = products.find((x) => x.name.toLowerCase() === name.toLowerCase() && x.unit === unit);
     if (same) {
-      same.quantity = Math.round((same.quantity + quantity) * 1000) / 1000;
+      if (isQuantityLine || fromQuantityLine.has(same)) {
+        // Same purchase listed twice: keep one, preferring the real receipt text.
+        if (!isQuantityLine) same.rawName = rawName || name;
+        fromQuantityLine.delete(same);
+      } else {
+        same.quantity = Math.round((same.quantity + quantity) * 1000) / 1000;
+      }
+      same.uncertain ||= o.uncertain === true;
       continue;
     }
-    products.push({
+    const product: ParsedProduct = {
       rawName: rawName || name,
       name,
       category,
       quantity,
       unit,
       shelfLifeDays: toShelfLife(o.shelfLifeDays, category),
-    });
+      // "other" is where non-food the model let through usually lands: ask the user.
+      uncertain: o.uncertain === true || category === "other",
+    };
+    if (isQuantityLine) fromQuantityLine.add(product);
+    products.push(product);
   }
 
   return { store: toStore(d.store), purchaseDate: toDate(d.purchaseDate), products };
