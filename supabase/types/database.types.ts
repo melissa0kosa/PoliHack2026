@@ -57,6 +57,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"offers": {
+                  Row: {
+                    "id": number,"match_keys": (string)[],"old_price": number | null,"price": number,"store": string,"title": string,"unit": string | null,"valid_from": string,"valid_to": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"match_keys": (string)[],"old_price"?: number | null,"price": number,"store": string,"title": string,"unit"?: string | null,"valid_from": string,"valid_to": string
+                  }
+                  Update: {
+                    "id"?: never,"match_keys"?: (string)[],"old_price"?: number | null,"price"?: number,"store"?: string,"title"?: string,"unit"?: string | null,"valid_from"?: string,"valid_to"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"receipts": {
                   Row: {
                     "created_at": string,"id": string,"image_path": string | null,"lines": Json | null,"purchase_date": string | null,"status": Database["public"]['Enums']["receipt_status"],"store": string | null,"user_id": string
@@ -91,7 +105,12 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "make_product_key":
+            "find_offers":
+{ Args: { "p_product_keys": (string)[],"p_today"?: string }; Returns: {
+              "discount_pct": number,"old_price": number,"price": number,"product_key": string,"store": string,"title": string,"valid_to": string
+            }[]
+                           },
+"make_product_key":
 { Args: { "name": string }; Returns: string
                            },
 "suggest_shopping_list":
