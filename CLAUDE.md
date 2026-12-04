@@ -49,3 +49,21 @@ free models). Never add a dependency or service that requires payment.
 Never commit API keys: secrets go in `supabase/functions/.env` (gitignored).
 
 Supabase project ref: `nxvknprhizpoajhnsicn` (link with `npx supabase link --project-ref nxvknprhizpoajhnsicn`).
+
+## Testing AI features and handling secrets
+
+- **Automated tests never call the real AI.** Mock the provider with a canned response
+  (see `supabase/functions/suggest-recipes/recipes.test.ts`). They must pass with no key set.
+- **Trying the real AI locally:** use your **own** free OpenRouter key in your local
+  `supabase/functions/.env` (copy `.env.example`). Each key has its own ~50 requests/day.
+  Never ask for, share, paste or commit someone else's key.
+- **The app** calls the deployed edge functions, which use the project's key stored on
+  Supabase. Don't use the deployed functions for heavy testing: they share one daily quota
+  that we need for the demo.
+- **The project key and deployments** are owned by @melissa0kosa. Ask before deploying
+  functions or pushing migrations to the hosted project.
+- **Every AI edge function must support `DEMO_MODE=true`**, returning saved real responses
+  (from `supabase/functions/<name>/fixtures/`), so the demo still works if the free model
+  is slow or rate-limited.
+- **Migrations:** pull `main` first and name new files with a timestamp later than the
+  newest one in `supabase/migrations/` (two files with the same timestamp break `db reset`).
